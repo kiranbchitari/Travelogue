@@ -16,6 +16,7 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.ExpenseCategoryEntity
 import com.travelogue.app.data.db.entity.ExpenseEntity
+import com.travelogue.app.ui.common.AddedByLabel
 import java.time.LocalDate
 
 /**
@@ -31,6 +32,8 @@ fun ExpenseRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     overline: String? = null,
+    /** First name of whoever else added it, on a shared trip. */
+    addedBy: String? = null,
 ) {
     Row(
         modifier
@@ -49,6 +52,7 @@ fun ExpenseRow(
             if (meta.isNotBlank()) {
                 Text(meta, style = Travel.type.bodySmall, color = Travel.colors.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (addedBy != null) AddedByLabel(addedBy, Modifier.padding(top = Space.xxs))
         }
         Spacer(Modifier.width(Space.sm))
         Column(horizontalAlignment = Alignment.End) {

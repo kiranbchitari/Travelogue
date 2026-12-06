@@ -1,6 +1,15 @@
 package com.travelogue.app.ui.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -47,6 +56,7 @@ import com.travelogue.app.data.backup.SamplePhotos
 import com.travelogue.app.core.util.Intents
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import com.travelogue.app.ui.account.AccountSettingsCard
 import com.travelogue.app.ui.backup.destinationName
 import com.travelogue.app.ui.backup.healthLook
 import com.travelogue.app.ui.common.appViewModel
@@ -75,6 +85,27 @@ fun SettingsScreen(nav: Nav) {
         verticalArrangement = Arrangement.spacedBy(Space.xxl),
     ) {
         item { LargeHeader("Your journal", "Settings") }
+
+        item {
+            Column(Modifier.padding(horizontal = Space.gutter)) {
+                Overline("Account & sync", Modifier.padding(start = 4.dp, bottom = Space.sm))
+                AccountSettingsCard()
+            }
+        }
+
+        item {
+            SettingsGroup("Shared trips") {
+                ToggleRow(
+                    Icons.Rounded.Wifi, "Download photos on Wi-Fi only",
+                    "Photos from shared trips wait for Wi-Fi, so they don't use mobile data.",
+                    settings.wifiOnlyPhotos, vm::setWifiOnlyPhotos,
+                )
+                PhotoSpaceLine(usage)
+                Spacer(Modifier.height(Space.sm))
+                Hairline()
+                NotifyChangesRow(settings.notifyTripChanges, vm::setNotifyTripChanges)
+            }
+        }
 
         item {
             Column {
@@ -153,7 +184,7 @@ fun SettingsScreen(nav: Nav) {
                 Text("Travelogue", style = Travel.type.title, color = Travel.colors.ink)
                 Text("Version ${BuildConfig.VERSION_NAME}", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
                 Spacer(Modifier.height(Space.sm))
-                Text("Offline-first · Optional Drive backup · No tracking", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+                Text("Offline-first · Optional sync & Drive backup · No tracking", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
             }
         }
     }
@@ -274,6 +305,97 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: 
     }
 }
 
+/** A setting with a switch, in the same shape as [NavRow]. [onRowClick] replaces toggling when set. */
+@Composable
+private fun ToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    subtitleColor: Color = Travel.colors.inkFaint,
+    onRowClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(Shapes.md).clickable { onRowClick?.invoke() ?: onCheckedChange(!checked) }.padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconBadge(icon, Travel.colors.accent, size = 38.dp, iconSize = 19.dp)
+        Spacer(Modifier.width(Space.md))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Travel.type.titleSmall, color = Travel.colors.ink)
+            Text(subtitle, style = Travel.type.bodySmall, color = subtitleColor)
+        }
+        Spacer(Modifier.width(Space.sm))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Travel.colors.accent,
+                checkedThumbColor = Travel.colors.onAccent,
+                uncheckedTrackColor = Travel.colors.line,
+                uncheckedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Travel.colors.inkFaint,
+            ),
+        )
+    }
+}
+
+/** How much room the photos take on this phone (worked out off the main thread by the view model). */
+@Composable
+private fun PhotoSpaceLine(usage: StorageUsage?) {
+    Row(Modifier.padding(start = 38.dp + Space.md), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.PhotoLibrary, null, tint = Travel.colors.inkFaint, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            usage?.let { "Photos use ${Fmt.bytes(it.imageBytes)} on this phone" } ?: "Checking photo space…",
+            style = Travel.type.bodySmall, color = Travel.colors.inkFaint,
+        )
+    }
+}
+
+/**
+ * The trip-changes notification switch. Turning it on asks for the notification permission on
+ * Android 13+. If notifications are blocked, the subtitle says so and tapping opens Android settings.
+ */
+@Composable
+private fun NotifyChangesRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    // Re-check on return, e.g. from Android's settings.
+    LifecycleResumeEffect(Unit) {
+        allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        onPauseOrDispose {}
+    }
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
+    val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    fun toggle(v: Boolean) {
+        onChange(v)
+        if (v && needsPermission) askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    val blocked = on && !allowed
+    ToggleRow(
+        Icons.Rounded.NotificationsActive,
+        "Notify me when people add to shared trips",
+        if (blocked) "Notifications are turned off for Travelogue, so none will show. Tap to allow them."
+        else "Hear when someone adds plans, expenses or photos to a trip you share.",
+        on, ::toggle,
+        subtitleColor = if (blocked) Travel.colors.danger else Travel.colors.inkFaint,
+        onRowClick = if (blocked) {
+            {
+                val intent = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                runCatching { context.startActivity(intent) }
+            }
+        } else null,
+    )
+}
+
 /** Whether the data is safe right now, at a glance; opens the backup screen. */
 @Composable
 private fun BackupStatusRow(backup: Pair<BackupStatus, Long>?, onClick: () -> Unit) {
@@ -291,7 +413,7 @@ private fun BackupStatusRow(backup: Pair<BackupStatus, Long>?, onClick: () -> Un
             Text(
                 when {
                     latest != null -> "Last backup ${Fmt.ago(latest.at, backup.second)} · ${destinationName(latest)}"
-                    status?.health == BackupHealth.NEVER -> "Your trips exist only on this phone"
+                    status?.health == BackupHealth.NEVER -> "No backup yet · Google Drive or a ZIP file"
                     else -> "Back up to Google Drive or a ZIP file"
                 },
                 style = Travel.type.bodySmall, color = Travel.colors.inkFaint,
@@ -371,7 +493,7 @@ private fun ClearDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(
-                    "Every trip, expense, diary entry, photo and document will be permanently deleted from this device. This cannot be undone. Consider exporting a backup first.",
+                    "Every trip, expense, diary entry, photo and document will be permanently deleted from this device. This cannot be undone. Consider exporting a backup first. If you're signed in, you'll be signed out; trips already synced stay in your account.",
                     style = Travel.type.body, color = Travel.colors.inkSoft,
                 )
                 Spacer(Modifier.height(Space.lg))

@@ -24,7 +24,10 @@ import com.travelogue.app.core.designsystem.components.*
 import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.memories.StoryDayHeader
 import com.travelogue.app.ui.memories.storyDayNumber
 import com.travelogue.app.ui.navigation.Nav
@@ -33,6 +36,8 @@ import com.travelogue.app.ui.navigation.Nav
 fun TripDiaryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "diary-tab-$tripId") { TripDiaryViewModel(trips, diary, photos, tripId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val addedBy = rememberAddedBy(SharedTables.DIARY, tripId)
+    val canEdit = rememberCanEdit(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier.fillMaxSize()) {
@@ -64,10 +69,10 @@ fun TripDiaryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 item(key = "empty") {
                     EmptyState(
                         icon = Icons.Rounded.AutoStories,
-                        title = "Your journal awaits",
-                        message = "Write down the sunsets, the conversations and the little surprises before they fade.",
-                        actionLabel = "Write the first entry",
-                        onAction = { nav.diaryEditor(tripId) },
+                        title = if (canEdit) "Your journal awaits" else "Nothing here yet",
+                        message = if (canEdit) "Write down the sunsets, the conversations and the little surprises before they fade." else "Diary entries added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Write the first entry" else null,
+                        onAction = if (canEdit) ({ nav.diaryEditor(tripId) }) else null,
                     )
                 }
             } else {
@@ -90,6 +95,7 @@ fun TripDiaryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                                 onClick = { nav.diaryEntry(card.entry.id) },
                                 onPhotoClick = { nav.photo(tripId, it.id) },
                                 mirrored = mirrored,
+                                addedBy = addedBy[card.entry.id.toString()],
                                 modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.lg),
                             )
                         }
@@ -98,13 +104,15 @@ fun TripDiaryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 }
             }
         }
-        AccentFab(
-            Icons.Rounded.EditNote,
-            { nav.diaryEditor(tripId) },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
-            contentDescription = "New diary entry",
-            label = "Write",
-        )
+        if (canEdit) {
+            AccentFab(
+                Icons.Rounded.EditNote,
+                { nav.diaryEditor(tripId) },
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
+                contentDescription = "New diary entry",
+                label = "Write",
+            )
+        }
     }
 }
 

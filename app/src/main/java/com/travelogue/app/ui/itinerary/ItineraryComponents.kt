@@ -36,6 +36,7 @@ import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
+import com.travelogue.app.ui.common.AddedByLabel
 import com.travelogue.app.data.db.entity.ActivityStatus
 import com.travelogue.app.data.db.entity.ItineraryActivityEntity
 import com.travelogue.app.data.db.entity.ItineraryDayEntity
@@ -113,8 +114,12 @@ internal fun TimelineActivity(
     isLast: Boolean,
     currency: String,
     onClick: () -> Unit,
-    onToggle: () -> Unit,
-    onMore: () -> Unit,
+    /** Null when the trip is view-only. */
+    onToggle: (() -> Unit)?,
+    /** Null when the trip is view-only. */
+    onMore: (() -> Unit)?,
+    /** First name of whoever else added it, on a shared trip. */
+    addedBy: String? = null,
 ) {
     val c = Travel.colors
     val statusColor = activity.status.color()
@@ -155,7 +160,7 @@ internal fun TimelineActivity(
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(if (done) c.success else c.background)
-                    .clickable(onClick = onToggle),
+                    .clickable(enabled = onToggle != null) { onToggle?.invoke() },
                 contentAlignment = Alignment.Center,
             ) {
                 if (done) {
@@ -204,20 +209,25 @@ internal fun TimelineActivity(
                             Text(cost, style = Travel.type.bodySmall, color = c.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                    if (addedBy != null) AddedByLabel(addedBy, Modifier.padding(top = Space.sm))
                 }
                 if (!activity.photoPath.isNullOrBlank()) {
                     Spacer(Modifier.width(Space.sm))
                     PhotoImage(activity.photoPath, Modifier.size(64.dp).clip(Shapes.sm), contentDescription = activity.name)
                 }
-                CircleIconButton(
-                    Icons.Rounded.MoreHoriz,
-                    onMore,
-                    contentDescription = "Activity options",
-                    size = 36.dp,
-                    iconSize = 18.dp,
-                    background = Color.Transparent,
-                    tint = c.inkFaint,
-                )
+                if (onMore != null) {
+                    CircleIconButton(
+                        Icons.Rounded.MoreHoriz,
+                        onMore,
+                        contentDescription = "Activity options",
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                        background = Color.Transparent,
+                        tint = c.inkFaint,
+                    )
+                } else {
+                    Spacer(Modifier.width(Space.sm))
+                }
             }
         }
     }

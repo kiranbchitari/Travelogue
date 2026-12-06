@@ -34,7 +34,11 @@ import com.travelogue.app.data.db.entity.PhotoOwner
 import com.travelogue.app.data.db.entity.TripPhotoEntity
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,6 +77,8 @@ fun HotelDetailScreen(nav: Nav, hotelId: Long) {
     }
 
     val c = Travel.colors
+    val addedBy = rememberAddedBy(SharedTables.HOTELS, hotel.tripId)[hotel.id.toString()]
+    val canEdit = rememberCanEdit(hotel.tripId)
     Box(Modifier.fillMaxSize().background(c.background)) {
         val heroListState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(
@@ -81,7 +87,7 @@ fun HotelDetailScreen(nav: Nav, hotelId: Long) {
             contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + Space.huge),
         ) {
             item { HeroGallery(hotel, state.photos) { nav.photo(hotel.tripId, it.id) } }
-            item { HotelBody(hotel) }
+            item { HotelBody(hotel, addedBy) }
         }
         // Floating top actions over the photo
         ScrollStatusScrim(heroListState)
@@ -92,13 +98,15 @@ fun HotelDetailScreen(nav: Nav, hotelId: Long) {
             val glass = c.card.copy(alpha = 0.88f)
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, nav::back, contentDescription = "Back", background = glass)
             Spacer(Modifier.weight(1f))
-            CircleIconButton(Icons.Rounded.Edit, { nav.hotelEditor(hotel.tripId, hotel.id) }, contentDescription = "Edit", background = glass)
-            Spacer(Modifier.width(Space.sm))
-            CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", background = glass, tint = c.danger)
+            if (canEdit) {
+                CircleIconButton(Icons.Rounded.Edit, { nav.hotelEditor(hotel.tripId, hotel.id) }, contentDescription = "Edit", background = glass)
+                Spacer(Modifier.width(Space.sm))
+                CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", background = glass, tint = c.danger)
+            }
         }
     }
 
-    if (confirmDelete) {
+    if (confirmDelete && canEdit) {
         ConfirmDialog(
             title = "Delete this stay?",
             message = "\"${hotel.name}\", its review and photos will be removed.",
@@ -146,7 +154,7 @@ private fun HeroGallery(hotel: HotelEntity, photos: List<TripPhotoEntity>, onOpe
 }
 
 @Composable
-private fun HotelBody(hotel: HotelEntity) {
+private fun HotelBody(hotel: HotelEntity, addedBy: String?) {
     val c = Travel.colors
     val context = LocalContext.current
     val r = hotel.review
@@ -164,6 +172,10 @@ private fun HotelBody(hotel: HotelEntity) {
                 Spacer(Modifier.width(6.dp))
                 Text(hotel.address, style = Travel.type.body, color = c.inkSoft)
             }
+        }
+        if (addedBy != null) {
+            Spacer(Modifier.height(Space.sm))
+            AddedByLabel(addedBy)
         }
 
         Spacer(Modifier.height(Space.xl))

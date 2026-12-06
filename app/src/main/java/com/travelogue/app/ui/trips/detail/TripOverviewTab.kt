@@ -29,6 +29,10 @@ import com.travelogue.app.data.db.entity.TripEntity
 import com.travelogue.app.ui.navigation.Nav
 import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.trips.ExpenseLineRow
+import com.travelogue.app.ui.status.SyncStatusLine
+import com.travelogue.app.ui.trips.members.MemberAvatar
+import com.travelogue.app.ui.trips.members.nameFor
+import com.travelogue.app.ui.trips.members.roleLabel
 import com.travelogue.app.ui.trips.phaseLabel
 
 /** Tab 0 of the trip detail screen. */
@@ -40,11 +44,20 @@ fun TripOverviewTab(
     modifier: Modifier = Modifier,
 ) {
     val trip = state.trip ?: return
+    val canEdit = state.canEdit
     Box(modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = Space.lg, bottom = Space.huge + 24.dp),
         ) {
+            if (state.shared) {
+                // Quiet while all is synced; shows downloads, waiting changes and errors (tap to retry).
+                item(key = "sync") {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = Space.gutter), contentAlignment = Alignment.CenterStart) {
+                        SyncStatusLine(Modifier.padding(bottom = Space.md), quietWhenOk = true)
+                    }
+                }
+            }
             item { BudgetCard(trip, state, onClick = { nav.tripFinance(trip.id) }) }
 
             item {
@@ -82,7 +95,7 @@ fun TripOverviewTab(
                 }
             }
 
-            item { TravellersSection(trip, state) }
+            item { TravellersSection(trip, state, onManage = { nav.tripSharing(trip.id) }) }
 
             item {
                 SectionHeader(
@@ -92,7 +105,8 @@ fun TripOverviewTab(
                     modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.sm),
                 )
                 if (state.hotels.isEmpty()) {
-                    AddRow(Icons.Rounded.Hotel, "Add a stay", "Hotels, homestays and reviews") { nav.hotelEditor(trip.id) }
+                    if (canEdit) AddRow(Icons.Rounded.Hotel, "Add a stay", "Hotels, homestays and reviews") { nav.hotelEditor(trip.id) }
+                    else EmptyLine("No stays yet.")
                 } else {
                     SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
                         state.hotels.forEachIndexed { i, h ->
@@ -112,7 +126,8 @@ fun TripOverviewTab(
                     modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.sm),
                 )
                 if (state.recentDiary.isEmpty()) {
-                    AddRow(Icons.Rounded.EditNote, "Write the first entry", "Moments you want to remember") { nav.diaryEditor(trip.id) }
+                    if (canEdit) AddRow(Icons.Rounded.EditNote, "Write the first entry", "Moments you want to remember") { nav.diaryEditor(trip.id) }
+                    else EmptyLine("No diary entries yet.")
                 }
             }
             items(state.recentDiary, key = { "d${it.id}" }) { d ->
@@ -128,7 +143,8 @@ fun TripOverviewTab(
                     modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxl, bottom = Space.sm),
                 )
                 if (state.recentExpenses.isEmpty()) {
-                    AddRow(Icons.Rounded.Payments, "Record an expense", "Track spending and who paid") { nav.expenseEditor(trip.id) }
+                    if (canEdit) AddRow(Icons.Rounded.Payments, "Record an expense", "Track spending and who paid") { nav.expenseEditor(trip.id) }
+                    else EmptyLine("No expenses yet.")
                 } else {
                     SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
                         state.recentExpenses.forEachIndexed { i, e ->
@@ -137,7 +153,8 @@ fun TripOverviewTab(
                             ExpenseLineRow(
                                 e, cat,
                                 subtitle = listOfNotNull(cat?.name, Fmt.dayMonth(e.date)).joinToString(" · "),
-                                onClick = { nav.expenseEditor(trip.id, e.id) },
+                                // Viewers can't edit, so they go to the expenses list instead.
+                                onClick = { if (canEdit) nav.expenseEditor(trip.id, e.id) else onOpenTab(TripTab.EXPENSES) },
                             )
                         }
                     }
@@ -223,16 +240,22 @@ private fun QuickLink(icon: ImageVector, title: String, caption: String, tint: C
 }
 
 @Composable
-private fun TravellersSection(trip: TripEntity, s: TripDetailState) {
+private fun TravellersSection(trip: TripEntity, s: TripDetailState, onManage: () -> Unit) {
     Column(Modifier.padding(top = Space.xxxl)) {
         SectionHeader(
             "Travelling together",
             subtitle = "${trip.travelType.label} · ${if (trip.travellerCount == 1) "1 traveller" else "${trip.travellerCount} travellers"}",
+            actionLabel = if (s.shared) "Manage" else null,
+            onAction = onManage,
             modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md),
         )
+        if (s.shared) {
+            MembersCard(s, Modifier.padding(horizontal = Space.gutter).padding(bottom = if (s.travellers.isEmpty()) 0.dp else Space.lg))
+            if (s.travellers.isEmpty()) return@Column
+        }
         if (s.travellers.isEmpty()) {
             Text(
-                "Add travellers' names when editing the trip to split expenses.",
+                if (s.canEdit) "Add travellers' names when editing the trip to split expenses." else "No travellers added yet.",
                 style = Travel.type.body,
                 color = Travel.colors.inkFaint,
                 modifier = Modifier.padding(horizontal = Space.gutter),
@@ -259,6 +282,32 @@ private fun TravellersSection(trip: TripEntity, s: TripDetailState) {
             }
         }
     }
+}
+
+/** The people the trip is shared with: "You · Owner", "Priya · Can view". */
+@Composable
+private fun MembersCard(s: TripDetailState, modifier: Modifier) {
+    SurfaceCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
+        s.members.forEachIndexed { i, m ->
+            if (i > 0) Hairline()
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                MemberAvatar(m, size = 36.dp)
+                Spacer(Modifier.width(Space.md))
+                Text(
+                    m.nameFor(s.meId), style = Travel.type.titleSmall, color = Travel.colors.ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(Space.sm))
+                Text(m.roleLabel(), style = Travel.type.bodySmall, color = if (m.isOwner) Travel.colors.accent else Travel.colors.inkFaint)
+            }
+        }
+    }
+}
+
+/** Plain note for an empty section that viewers can't add to. */
+@Composable
+private fun EmptyLine(text: String) {
+    Text(text, style = Travel.type.body, color = Travel.colors.inkFaint, modifier = Modifier.padding(horizontal = Space.gutter))
 }
 
 @Composable

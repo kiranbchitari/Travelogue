@@ -27,7 +27,11 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Intents
 import com.travelogue.app.data.db.entity.ContactType
 import com.travelogue.app.data.db.entity.TravelContactEntity
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -35,6 +39,8 @@ fun TripContactsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "contacts-$tripId") { TripContactsViewModel(journal, tripId) }
     val contacts by vm.contacts.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    val addedBy = rememberAddedBy(SharedTables.CONTACTS, tripId)
+    val canEdit = rememberCanEdit(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier.fillMaxSize()) {
@@ -49,10 +55,10 @@ fun TripContactsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 all.isEmpty() -> item {
                     EmptyState(
                         icon = Icons.Rounded.ContactPhone,
-                        title = "No contacts yet",
-                        message = "Save the hotel desk, your driver, a great guide or an emergency number — one tap to call or message.",
-                        actionLabel = "Add a contact",
-                        onAction = { nav.contactEditor(tripId) },
+                        title = if (canEdit) "No contacts yet" else "Nothing here yet",
+                        message = if (canEdit) "Save the hotel desk, your driver, a great guide or an emergency number — one tap to call or message." else "Contacts added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Add a contact" else null,
+                        onAction = if (canEdit) ({ nav.contactEditor(tripId) }) else null,
                     )
                 }
                 else -> {
@@ -90,7 +96,7 @@ fun TripContactsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                             SectionHeader("Emergency", subtitle = "Pinned for quick access", modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.sm))
                         }
                         items(emergency, key = { it.id }) { c ->
-                            ContactCard(c, emergency = true, onClick = { nav.contactEditor(tripId, c.id) }, modifier = Modifier.padding(horizontal = Space.gutter))
+                            ContactCard(c, emergency = true, addedBy = addedBy[c.id.toString()], onClick = { nav.contactEditor(tripId, c.id) }, modifier = Modifier.padding(horizontal = Space.gutter))
                         }
                     }
                     ContactType.entries.filter { it != ContactType.EMERGENCY }.forEach { type ->
@@ -104,25 +110,27 @@ fun TripContactsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                                 )
                             }
                             items(group, key = { it.id }) { c ->
-                                ContactCard(c, emergency = false, onClick = { nav.contactEditor(tripId, c.id) }, modifier = Modifier.padding(horizontal = Space.gutter))
+                                ContactCard(c, emergency = false, addedBy = addedBy[c.id.toString()], onClick = { nav.contactEditor(tripId, c.id) }, modifier = Modifier.padding(horizontal = Space.gutter))
                             }
                         }
                     }
                 }
             }
         }
-        AccentFab(
-            Icons.Rounded.Add,
-            { nav.contactEditor(tripId) },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
-            contentDescription = "Add contact",
-            label = "Contact",
-        )
+        if (canEdit) {
+            AccentFab(
+                Icons.Rounded.Add,
+                { nav.contactEditor(tripId) },
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
+                contentDescription = "Add contact",
+                label = "Contact",
+            )
+        }
     }
 }
 
 @Composable
-private fun ContactCard(contact: TravelContactEntity, emergency: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ContactCard(contact: TravelContactEntity, emergency: Boolean, addedBy: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Travel.colors
     val context = LocalContext.current
     val tint = if (emergency) c.danger else c.secondary
@@ -139,6 +147,7 @@ private fun ContactCard(contact: TravelContactEntity, emergency: Boolean, onClic
                 if (contact.phone.isNotBlank()) {
                     Text(contact.phone, style = Travel.type.label.copy(fontFamily = Travel.type.numberSmall.fontFamily), color = if (emergency) c.danger else c.ink)
                 }
+                if (addedBy != null) AddedByLabel(addedBy, Modifier.padding(top = Space.xxs))
             }
         }
         if (contact.description.isNotBlank()) {

@@ -29,7 +29,11 @@ import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.core.util.Intents
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -52,6 +56,9 @@ fun PlaceDetailScreen(nav: Nav, placeId: Long) {
         Box(Modifier.fillMaxSize().background(c.background)) { LoadingState(Modifier.align(Alignment.Center)) }
         return
     }
+
+    val addedBy = rememberAddedBy(SharedTables.PLACES, place.tripId)[place.id.toString()]
+    val canEdit = rememberCanEdit(place.tripId)
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         val heroListState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -98,6 +105,10 @@ fun PlaceDetailScreen(nav: Nav, placeId: Long) {
                             Box(Modifier.padding(horizontal = Space.sm).size(4.dp).clip(CircleShape).background(c.inkFaint))
                         }
                         if (place.rating > 0) RatingStars(place.rating, size = 16.dp)
+                    }
+                    if (addedBy != null) {
+                        Spacer(Modifier.height(Space.sm))
+                        AddedByLabel(addedBy)
                     }
                 }
             }
@@ -189,13 +200,15 @@ fun PlaceDetailScreen(nav: Nav, placeId: Long) {
         ) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, nav::back, contentDescription = "Back", background = c.card.copy(alpha = 0.9f))
             Spacer(Modifier.weight(1f))
-            CircleIconButton(Icons.Rounded.Edit, { nav.placeEditor(place.tripId, place.id) }, contentDescription = "Edit place", background = c.card.copy(alpha = 0.9f))
-            Spacer(Modifier.width(Space.sm))
-            CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete place", background = c.card.copy(alpha = 0.9f), tint = c.danger)
+            if (canEdit) {
+                CircleIconButton(Icons.Rounded.Edit, { nav.placeEditor(place.tripId, place.id) }, contentDescription = "Edit place", background = c.card.copy(alpha = 0.9f))
+                Spacer(Modifier.width(Space.sm))
+                CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete place", background = c.card.copy(alpha = 0.9f), tint = c.danger)
+            }
         }
     }
 
-    if (confirmDelete) {
+    if (confirmDelete && canEdit) {
         ConfirmDialog(
             title = "Delete this place?",
             message = "The place and its photos will be removed from this trip. This can't be undone.",

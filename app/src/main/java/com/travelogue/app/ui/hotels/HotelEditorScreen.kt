@@ -25,7 +25,12 @@ import com.travelogue.app.core.util.CommonCurrencies
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.core.util.toAmountOrNull
 import com.travelogue.app.data.db.entity.PaymentStatus
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.ViewOnlyBanner
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -36,13 +41,15 @@ fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long) {
     val saved by vm.savedPhotos.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.HOTELS, hotelId)
+    val canEdit = rememberCanEdit(tripId)
 
     ScreenScaffold(
         title = if (vm.isEdit) "Edit stay" else "New stay",
         subtitle = vm.trip?.name,
         onBack = nav::back,
         actions = {
-            if (vm.isEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = Travel.colors.danger)
+            if (vm.isEdit && canEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = Travel.colors.danger)
         },
     ) { padding ->
         if (!vm.loaded) {
@@ -58,6 +65,7 @@ fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long) {
                 .padding(horizontal = Space.gutter, vertical = Space.lg),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             FormSection("The hotel") {
                 FormField("Hotel name", vm.name, { vm.name = it }, placeholder = "e.g. The Elgin, Darjeeling", error = vm.nameError,
                     leadingIcon = Icons.Rounded.Hotel, capitalization = KeyboardCapitalization.Words)
@@ -142,12 +150,14 @@ fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long) {
                 }
             }
 
-            PrimaryButton(
-                if (vm.isEdit) "Save changes" else "Add stay",
-                { vm.save(onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }, onDone = nav::back) },
-                Modifier.fillMaxWidth(),
-                loading = vm.saving,
-            )
+            if (canEdit) {
+                PrimaryButton(
+                    if (vm.isEdit) "Save changes" else "Add stay",
+                    { vm.save(onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }, onDone = nav::back) },
+                    Modifier.fillMaxWidth(),
+                    loading = vm.saving,
+                )
+            }
             Spacer(Modifier.navigationBarsPadding())
         }
     }

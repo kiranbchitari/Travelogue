@@ -13,7 +13,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.Icon
@@ -28,12 +34,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.travelogue.app.core.storage.rememberFilePresent
 import coil3.request.crossfade
 import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
@@ -63,13 +73,44 @@ fun PhotoImage(
     }
     val context = LocalContext.current
     val file = remember(relativePath) { File(context.filesDir, relativePath) }
+    val present = rememberFilePresent(file)
+    if (!present) {
+        // A shared trip's photo still downloading: a soft placeholder until the file lands.
+        PhotoPlaceholder(modifier, onDark = background.alpha < 0.5f)
+        return
+    }
     Box(modifier.background(background)) {
         AsyncImage(
-            model = ImageRequest.Builder(context).data(file).crossfade(true).build(),
+            model = remember(file) { ImageRequest.Builder(context).data(file).crossfade(true).build() },
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = Modifier.matchParentSize(),
         )
+    }
+}
+
+/**
+ * Stand-in for a photo that isn't on the phone yet (it downloads in the background): a tinted
+ * surface with a gently pulsing cloud. [onDark] suits the black photo viewer.
+ */
+@Composable
+fun PhotoPlaceholder(modifier: Modifier = Modifier, onDark: Boolean = false) {
+    val pulse by rememberInfiniteTransition(label = "placeholder").animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "pulse",
+    )
+    val surface = if (onDark) Color.White.copy(alpha = 0.06f) else Travel.colors.backgroundDeep
+    val tint = if (onDark) Color.White.copy(alpha = 0.5f) else Travel.colors.inkFaint
+    BoxWithConstraints(modifier.background(surface).semantics { contentDescription = "Photo downloading" }, contentAlignment = Alignment.Center) {
+        val edge = minOf(maxWidth, maxHeight)
+        if (edge >= 32.dp) {
+            Icon(
+                Icons.Rounded.CloudDownload, null, tint = tint,
+                modifier = Modifier.size((edge * 0.22f).coerceIn(16.dp, 36.dp)).graphicsLayer { alpha = pulse },
+            )
+        }
     }
 }
 

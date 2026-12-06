@@ -2,22 +2,32 @@ package com.travelogue.app.ui.trips.editor
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Luggage
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelogue.app.core.designsystem.components.*
+import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.CommonCurrencies
@@ -26,6 +36,7 @@ import com.travelogue.app.data.db.entity.TravelType
 import com.travelogue.app.data.db.entity.TripStatus
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.navigation.Nav
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -36,10 +47,19 @@ fun TripEditorScreen(nav: Nav, tripId: Long, presetStart: LocalDate? = null, pre
     val context = LocalContext.current
     val e = vm.errors
 
+    val scope = rememberCoroutineScope()
+    val datesInView = remember { BringIntoViewRequester() }
+
     fun save() = vm.save(
         onSaved = { id, created -> if (created) nav.replaceWithTrip(id) else nav.back() },
         onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
     )
+
+    /** The button is greyed out until there are dates; tapping it still says why and shows the date fields. */
+    fun explainDates() {
+        save()
+        scope.launch { datesInView.bringIntoView() }
+    }
 
     if (vm.framingCover) {
         val model: Any? = vm.pendingCover ?: vm.savedCoverPath?.let { java.io.File(context.filesDir, it) }
@@ -59,13 +79,34 @@ fun TripEditorScreen(nav: Nav, tripId: Long, presetStart: LocalDate? = null, pre
                         .navigationBarsPadding().imePadding()
                         .padding(horizontal = Space.gutter, vertical = Space.md),
                 ) {
-                    PrimaryButton(
-                        if (vm.isNew) "Create trip" else "Save changes",
-                        ::save,
-                        Modifier.fillMaxWidth(),
-                        icon = Icons.Rounded.Check,
-                        loading = vm.saving,
-                    )
+                    Column {
+                        if (vm.datesMissing) {
+                            Row(Modifier.padding(start = 4.dp, bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.CalendarMonth, null, tint = Travel.colors.inkSoft, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (vm.isNew) TripEditorViewModel.DATES_HINT else "Pick the trip dates to save it",
+                                    style = Travel.type.bodySmall, color = Travel.colors.inkSoft,
+                                )
+                            }
+                        }
+                        Box {
+                            PrimaryButton(
+                                if (vm.isNew) "Create trip" else "Save changes",
+                                ::save,
+                                Modifier.fillMaxWidth(),
+                                icon = Icons.Rounded.Check,
+                                enabled = !vm.datesMissing,
+                                loading = vm.saving,
+                            )
+                            if (vm.datesMissing) {
+                                Box(
+                                    Modifier.matchParentSize().clip(Shapes.button)
+                                        .clickable(onClickLabel = "Why can't I create the trip?", onClick = ::explainDates),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -100,7 +141,7 @@ fun TripEditorScreen(nav: Nav, tripId: Long, presetStart: LocalDate? = null, pre
                     FormField("Country", vm.country, { vm.country = it }, placeholder = "India", capitalization = KeyboardCapitalization.Words)
                 }
 
-                FormSection("Dates") {
+                FormSection("Dates", Modifier.bringIntoViewRequester(datesInView)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                         DateField("Start", vm.startDate, vm::setStart, Modifier.weight(1f), error = e.startDate)
                         DateField("End", vm.endDate, vm::setEnd, Modifier.weight(1f), error = e.endDate)

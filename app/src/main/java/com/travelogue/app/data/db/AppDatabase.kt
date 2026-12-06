@@ -9,6 +9,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.travelogue.app.data.db.dao.*
 import com.travelogue.app.data.db.entity.*
+import com.travelogue.app.data.sync.SyncAlias
+import com.travelogue.app.data.sync.SyncDao
+import com.travelogue.app.data.sync.SyncFile
+import com.travelogue.app.data.sync.SyncFileDelete
+import com.travelogue.app.data.sync.SyncRow
+import com.travelogue.app.data.sync.SyncState
+import com.travelogue.app.data.sync.SyncTriggers
 
 @Database(
     entities = [
@@ -18,8 +25,9 @@ import com.travelogue.app.data.db.entity.*
         BookingEntity::class, TravelContactEntity::class,
         DiaryEntryEntity::class, TagEntity::class, DiaryEntryTagEntity::class, TripPhotoEntity::class,
         HolidayEntity::class,
+        SyncRow::class, SyncAlias::class, SyncFile::class, SyncFileDelete::class, SyncState::class,
     ],
-    version = 3,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -36,6 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao
     abstract fun holidayDao(): HolidayDao
     abstract fun backupStatsDao(): BackupStatsDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         const val NAME = "travelogue.db"
@@ -60,15 +69,56 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
+         * Adds the Supabase sync bookkeeping and the triggers that fill it. Every existing row is marked
+         * as changed, so signing in for the first time uploads what is already on the phone.
+         */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                createSyncTables(db)
+                SyncTriggers.create(db)
+                SyncTriggers.backfill(db)
+            }
+        }
+
+        /** Remembers who added and who last changed each synced row, for "Added by" and "Edited by". */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sync_rows` ADD COLUMN `createdBy` TEXT")
+                db.execSQL("ALTER TABLE `sync_rows` ADD COLUMN `updatedBy` TEXT")
+            }
+        }
+
+        private fun createSyncTables(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_rows` (`tbl` TEXT NOT NULL, `localKey` TEXT NOT NULL, `remoteId` TEXT, " +
+                    "`tripId` INTEGER, `dirty` INTEGER NOT NULL, `deleted` INTEGER NOT NULL, `version` INTEGER NOT NULL, " +
+                    "`remoteModifiedAt` TEXT, `owner` TEXT, PRIMARY KEY(`tbl`, `localKey`))",
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_sync_rows_tbl_remoteId` ON `sync_rows` (`tbl`, `remoteId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_rows_dirty` ON `sync_rows` (`dirty`)")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `sync_alias` (`tbl` TEXT NOT NULL, `remoteId` TEXT NOT NULL, `localKey` TEXT NOT NULL, " +
+                    "PRIMARY KEY(`tbl`, `remoteId`))",
+            )
+            db.execSQL("CREATE TABLE IF NOT EXISTS `sync_files` (`path` TEXT NOT NULL, `uploaded` INTEGER NOT NULL, PRIMARY KEY(`path`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `sync_file_deletes` (`path` TEXT NOT NULL, `tripId` INTEGER, PRIMARY KEY(`path`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `sync_state` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`key`))")
+        }
+
+        /**
          * Explicit migrations only. Never use fallbackToDestructiveMigration: losing years of travel
          * memories on an app update is not acceptable. Add each new Migration(n, n+1) here and bump
          * the database version; the exported schemas in app/schemas let them be tested.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
                 .addMigrations(*MIGRATIONS)
+                // A fresh install gets its sync tables from Room; the triggers are added here.
+                .addCallback(object : Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) = SyncTriggers.create(db)
+                })
                 .build()
     }
 }

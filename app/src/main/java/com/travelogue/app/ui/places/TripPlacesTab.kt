@@ -27,13 +27,19 @@ import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.PlaceCategory
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
 fun TripPlacesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "places-$tripId") { TripPlacesViewModel(journal, photos, tripId) }
     val items by vm.places.collectAsStateWithLifecycle()
+    val addedBy = rememberAddedBy(SharedTables.PLACES, tripId)
+    val canEdit = rememberCanEdit(tripId)
     var filter by rememberSaveable { mutableStateOf<PlaceCategory?>(null) }
     val context = LocalContext.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -50,10 +56,10 @@ fun TripPlacesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 all.isEmpty() -> item {
                     EmptyState(
                         icon = Icons.Rounded.Place,
-                        title = "No places yet",
-                        message = "Beaches, cafés, viewpoints, temples — keep a little journal of everywhere you wandered.",
-                        actionLabel = "Add a place",
-                        onAction = { nav.placeEditor(tripId) },
+                        title = if (canEdit) "No places yet" else "Nothing here yet",
+                        message = if (canEdit) "Beaches, cafés, viewpoints, temples — keep a little journal of everywhere you wandered." else "Places added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Add a place" else null,
+                        onAction = if (canEdit) ({ nav.placeEditor(tripId) }) else null,
                     )
                 }
                 else -> {
@@ -83,6 +89,7 @@ fun TripPlacesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                         item(key = "feature-${first.place.id}") {
                             FeaturePlaceCard(
                                 item = first,
+                                addedBy = addedBy[first.place.id.toString()],
                                 onClick = { nav.place(first.place.id) },
                                 onMap = { openPlaceInMaps(context, first.place) },
                                 modifier = Modifier.padding(horizontal = Space.gutter),
@@ -92,6 +99,7 @@ fun TripPlacesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                     items(shown.drop(1), key = { it.place.id }) { item ->
                         PlaceRow(
                             item = item,
+                            addedBy = addedBy[item.place.id.toString()],
                             onClick = { nav.place(item.place.id) },
                             onMap = { openPlaceInMaps(context, item.place) },
                             modifier = Modifier.padding(horizontal = Space.gutter),
@@ -100,18 +108,20 @@ fun TripPlacesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 }
             }
         }
-        AccentFab(
-            Icons.Rounded.Add,
-            { nav.placeEditor(tripId) },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
-            contentDescription = "Add place",
-            label = "Place",
-        )
+        if (canEdit) {
+            AccentFab(
+                Icons.Rounded.Add,
+                { nav.placeEditor(tripId) },
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
+                contentDescription = "Add place",
+                label = "Place",
+            )
+        }
     }
 }
 
 @Composable
-private fun FeaturePlaceCard(item: PlaceItem, onClick: () -> Unit, onMap: () -> Unit, modifier: Modifier = Modifier) {
+private fun FeaturePlaceCard(item: PlaceItem, addedBy: String?, onClick: () -> Unit, onMap: () -> Unit, modifier: Modifier = Modifier) {
     val p = item.place
     SurfaceCard(modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(0.dp)) {
         Box(Modifier.fillMaxWidth().height(230.dp)) {
@@ -139,7 +149,7 @@ private fun FeaturePlaceCard(item: PlaceItem, onClick: () -> Unit, onMap: () -> 
                 }
             }
         }
-        if (p.description.isNotBlank() || p.address.isNotBlank()) {
+        if (p.description.isNotBlank() || p.address.isNotBlank() || addedBy != null) {
             Column(Modifier.padding(Space.lg)) {
                 if (p.description.isNotBlank()) {
                     Text(p.description, style = Travel.type.journal.copy(fontSize = Travel.type.bodyLarge.fontSize), color = Travel.colors.inkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -152,13 +162,17 @@ private fun FeaturePlaceCard(item: PlaceItem, onClick: () -> Unit, onMap: () -> 
                         Text(p.address, style = Travel.type.bodySmall, color = Travel.colors.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                if (addedBy != null) {
+                    if (p.description.isNotBlank() || p.address.isNotBlank()) Spacer(Modifier.height(Space.sm))
+                    AddedByLabel(addedBy)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PlaceRow(item: PlaceItem, onClick: () -> Unit, onMap: () -> Unit, modifier: Modifier = Modifier) {
+private fun PlaceRow(item: PlaceItem, addedBy: String?, onClick: () -> Unit, onMap: () -> Unit, modifier: Modifier = Modifier) {
     val p = item.place
     val c = Travel.colors
     SurfaceCard(modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(Space.md)) {
@@ -200,6 +214,10 @@ private fun PlaceRow(item: PlaceItem, onClick: () -> Unit, onMap: () -> Unit, mo
                 if (p.description.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(p.description, style = Travel.type.bodySmall, color = c.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (addedBy != null) {
+                    Spacer(Modifier.height(4.dp))
+                    AddedByLabel(addedBy)
                 }
             }
             if (p.hasMapTarget) {

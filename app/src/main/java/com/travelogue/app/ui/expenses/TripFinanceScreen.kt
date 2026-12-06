@@ -28,6 +28,7 @@ import com.travelogue.app.data.db.entity.SettlementEntity
 import com.travelogue.app.domain.SplitCalculator
 import com.travelogue.app.domain.TripFinance
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -40,13 +41,14 @@ fun TripFinanceScreen(nav: Nav, tripId: Long) {
     val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     var confirmTransfer by remember { mutableStateOf<SplitCalculator.Transfer?>(null) }
     var confirmDeleteSettlement by remember { mutableStateOf<SettlementEntity?>(null) }
+    val canEdit = rememberCanEdit(tripId)
 
     val money = ui.money
     ScreenScaffold(
         title = "Financial summary",
         subtitle = money?.trip?.name,
         onBack = nav::back,
-        actions = { CircleIconButton(Icons.Rounded.Add, { nav.expenseEditor(tripId) }, contentDescription = "Add expense") },
+        actions = { if (canEdit) CircleIconButton(Icons.Rounded.Add, { nav.expenseEditor(tripId) }, contentDescription = "Add expense") },
     ) { padding ->
         when {
             ui.loading -> LoadingState(Modifier.padding(padding))
@@ -78,9 +80,9 @@ fun TripFinanceScreen(nav: Nav, tripId: Long) {
                             EmptyState(
                                 Icons.Rounded.Insights,
                                 "No spending to analyse yet",
-                                "Add a few expenses and this page fills with charts, splits and balances.",
-                                actionLabel = "Add expense",
-                                onAction = { nav.expenseEditor(tripId) },
+                                if (canEdit) "Add a few expenses and this page fills with charts, splits and balances." else "Once expenses are added, this page fills with charts, splits and balances.",
+                                actionLabel = if (canEdit) "Add expense" else null,
+                                onAction = if (canEdit) ({ nav.expenseEditor(tripId) }) else null,
                             )
                         }
                     } else {
@@ -97,12 +99,12 @@ fun TripFinanceScreen(nav: Nav, tripId: Long) {
                             SectionHeader("Balances", Modifier.padding(top = Space.md), subtitle = "From split expenses and recorded payments")
                         }
                         item(key = "balances") {
-                            BalancesCard(ui, money, fmt, onMarkPaid = { confirmTransfer = it })
+                            BalancesCard(ui, money, fmt, onMarkPaid = if (canEdit) ({ confirmTransfer = it }) else null)
                         }
                         if (money.settlements.isNotEmpty()) {
                             item(key = "settlements-h") { SectionHeader("Payments recorded") }
                             items(money.settlements, key = { "s-${it.id}" }) { s ->
-                                SettlementRow(s, money, fmt, onDelete = { confirmDeleteSettlement = s })
+                                SettlementRow(s, money, fmt, onDelete = if (canEdit) ({ confirmDeleteSettlement = s }) else null)
                             }
                         }
                     }
@@ -118,7 +120,7 @@ fun TripFinanceScreen(nav: Nav, tripId: Long) {
                         items(money.foreignCurrencies, key = { "r-$it" }) { code ->
                             val existing = money.rates.firstOrNull { it.currency.equals(code, true) }?.rate
                             val original = money.expenses.filter { it.currency.equals(code, true) }.sumOf { it.amount }
-                            RateRow(code, cur, existing, original, onSave = { r -> vm.setRate(code, r, toast); toast(if (r == null) "Rate removed" else "Rate saved") })
+                            RateRow(code, cur, existing, original, onSave = if (canEdit) ({ r -> vm.setRate(code, r, toast); toast(if (r == null) "Rate removed" else "Rate saved") }) else null)
                         }
                     }
                 }
@@ -329,7 +331,7 @@ private fun PeopleCard(f: TripFinance, money: TripMoney, fmt: (Double) -> String
 }
 
 @Composable
-private fun BalancesCard(ui: TripFinanceUi, money: TripMoney, fmt: (Double) -> String, onMarkPaid: (SplitCalculator.Transfer) -> Unit) {
+private fun BalancesCard(ui: TripFinanceUi, money: TripMoney, fmt: (Double) -> String, onMarkPaid: ((SplitCalculator.Transfer) -> Unit)?) {
     SurfaceCard(Modifier.fillMaxWidth(), contentPadding = SummaryPadding) {
         if (!ui.hasSplits) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +408,7 @@ private fun BalancesCard(ui: TripFinanceUi, money: TripMoney, fmt: (Double) -> S
                         }
                         Text(fmt(t.amount), style = Travel.type.numberSmall, color = Travel.colors.accent)
                     }
-                    SecondaryButton("Mark as paid", { onMarkPaid(t) }, icon = Icons.Rounded.Done)
+                    if (onMarkPaid != null) SecondaryButton("Mark as paid", { onMarkPaid(t) }, icon = Icons.Rounded.Done)
                 }
             }
         }
@@ -414,7 +416,7 @@ private fun BalancesCard(ui: TripFinanceUi, money: TripMoney, fmt: (Double) -> S
 }
 
 @Composable
-private fun SettlementRow(s: SettlementEntity, money: TripMoney, fmt: (Double) -> String, onDelete: () -> Unit) {
+private fun SettlementRow(s: SettlementEntity, money: TripMoney, fmt: (Double) -> String, onDelete: (() -> Unit)?) {
     val from = money.travellerNames[s.fromTravellerId] ?: "Unknown"
     val to = money.travellerNames[s.toTravellerId] ?: "Unknown"
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -425,13 +427,15 @@ private fun SettlementRow(s: SettlementEntity, money: TripMoney, fmt: (Double) -
             Text(Fmt.date(s.date), style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
         }
         Text(fmt(s.amount), style = Travel.type.label, color = Travel.colors.ink)
-        Spacer(Modifier.width(Space.xs))
-        CircleIconButton(Icons.Rounded.DeleteOutline, onDelete, contentDescription = "Remove payment", tint = Travel.colors.inkFaint, size = 36.dp, iconSize = 18.dp, background = Travel.colors.background)
+        if (onDelete != null) {
+            Spacer(Modifier.width(Space.xs))
+            CircleIconButton(Icons.Rounded.DeleteOutline, onDelete, contentDescription = "Remove payment", tint = Travel.colors.inkFaint, size = 36.dp, iconSize = 18.dp, background = Travel.colors.background)
+        }
     }
 }
 
 @Composable
-private fun RateRow(code: String, base: String, existing: Double?, originalTotal: Double, onSave: (Double?) -> Unit) {
+private fun RateRow(code: String, base: String, existing: Double?, originalTotal: Double, onSave: ((Double?) -> Unit)?) {
     var text by remember(code, existing) { mutableStateOf(existing?.let { plainNumber(it, 6) } ?: "") }
     var error by remember(code) { mutableStateOf<String?>(null) }
     SurfaceCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(Space.lg)) {
@@ -446,6 +450,8 @@ private fun RateRow(code: String, base: String, existing: Double?, originalTotal
             }
             if (existing != null) Tag("Rate set", color = Travel.colors.success)
         }
+        // View-only: the rate is shown above, with nothing to change.
+        if (onSave == null) return@SurfaceCard
         Spacer(Modifier.height(Space.md))
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             FormField(

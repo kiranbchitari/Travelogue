@@ -54,9 +54,10 @@ import com.travelogue.app.ui.navigation.Nav
 @Composable
 fun PhotoViewerScreen(nav: Nav, tripId: Long, photoId: Long, favouritesOnly: Boolean) {
     val vm = appViewModel(key = "viewer-$tripId-$photoId-$favouritesOnly") {
-        PhotoViewerViewModel(trips, diary, journal, photos, tripId, favouritesOnly)
+        PhotoViewerViewModel(trips, diary, journal, photos, sharing, accounts, tripId, favouritesOnly)
     }
     val list by vm.photosState.collectAsStateWithLifecycle()
+    val viewOnlyTrips by vm.viewOnlyTrips.collectAsStateWithLifecycle()
     LightSystemBars()
 
     val photosList = list
@@ -76,6 +77,8 @@ fun PhotoViewerScreen(nav: Nav, tripId: Long, photoId: Long, favouritesOnly: Boo
     var editCaption by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val current = photosList[pager.currentPage.coerceIn(0, photosList.lastIndex)]
+    // Viewers of a shared trip can look but not change its photos.
+    val canEdit = current.photo.tripId !in viewOnlyTrips
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(
@@ -104,22 +107,27 @@ fun PhotoViewerScreen(nav: Nav, tripId: Long, photoId: Long, favouritesOnly: Boo
                 Spacer(Modifier.weight(1f))
                 Text("${pager.currentPage + 1} / ${photosList.size}", style = Travel.type.label, color = Color.White.copy(alpha = 0.8f))
                 Spacer(Modifier.weight(1f))
-                CircleIconButton(
-                    if (current.photo.isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    { vm.toggleFavourite(current.photo) },
-                    contentDescription = if (current.photo.isFavourite) "Remove from favourites" else "Add to favourites",
-                    tint = if (current.photo.isFavourite) Color(0xFFFF7A45) else Color.White,
-                    background = Color.White.copy(alpha = 0.14f),
-                )
-                Spacer(Modifier.width(Space.sm))
-                OverflowMenu(
-                    listOf(
-                        MenuItem("Edit caption", Icons.Rounded.EditNote) { editCaption = true },
-                        MenuItem("Delete photo", Icons.Rounded.DeleteOutline, destructive = true) { confirmDelete = true },
-                    ),
-                    background = Color.White.copy(alpha = 0.14f),
-                    tint = Color.White,
-                )
+                if (canEdit) {
+                    CircleIconButton(
+                        if (current.photo.isFavourite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        { vm.toggleFavourite(current.photo) },
+                        contentDescription = if (current.photo.isFavourite) "Remove from favourites" else "Add to favourites",
+                        tint = if (current.photo.isFavourite) Color(0xFFFF7A45) else Color.White,
+                        background = Color.White.copy(alpha = 0.14f),
+                    )
+                    Spacer(Modifier.width(Space.sm))
+                    OverflowMenu(
+                        listOf(
+                            MenuItem("Edit caption", Icons.Rounded.EditNote) { editCaption = true },
+                            MenuItem("Delete photo", Icons.Rounded.DeleteOutline, destructive = true) { confirmDelete = true },
+                        ),
+                        background = Color.White.copy(alpha = 0.14f),
+                        tint = Color.White,
+                    )
+                } else {
+                    // Keeps the counter centred where the buttons would be.
+                    Spacer(Modifier.width(44.dp))
+                }
             }
         }
 
@@ -133,7 +141,7 @@ fun PhotoViewerScreen(nav: Nav, tripId: Long, photoId: Long, favouritesOnly: Boo
                 val p = current.photo
                 if (p.caption.isNotBlank()) {
                     Text(p.caption, style = Travel.type.journal, color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                } else {
+                } else if (canEdit) {
                     Text(
                         "Add a caption",
                         style = Travel.type.body, color = Color.White.copy(alpha = 0.6f),

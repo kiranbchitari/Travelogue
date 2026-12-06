@@ -50,6 +50,10 @@ import com.travelogue.app.core.designsystem.theme.BarStyle
 import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
+import com.travelogue.app.ui.sharing.JoinTripScreen
+import com.travelogue.app.ui.sharing.TripSharingScreen
+import com.travelogue.app.ui.common.appContainer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelogue.app.ui.backup.BackupHost
 import com.travelogue.app.ui.backup.BackupScreen
 import com.travelogue.app.ui.bookings.BookingEditorScreen
@@ -96,6 +100,24 @@ fun AppRoot() {
     val entry by controller.currentBackStackEntryAsState()
     val dest = entry?.destination
     val currentTab = Tabs.firstOrNull { t -> dest?.hierarchy?.any { it.hasRoute(t.route::class) } == true }
+    val container = appContainer()
+    val link by AppLinks.pending.collectAsStateWithLifecycle()
+
+    // Notification taps, invite links and in-app requests (e.g. "go to the trip you just joined").
+    LaunchedEffect(link) {
+        when (val l = link) {
+            // Clear the link last: clearing it restarts this effect and would cancel the lookup.
+            is AppLink.OpenTrip -> {
+                if (container.trips.get(l.tripId) != null) nav.trip(l.tripId)
+                AppLinks.handled()
+            }
+            is AppLink.JoinTrip -> {
+                nav.joinTrip(l.code)
+                AppLinks.handled()
+            }
+            null -> Unit
+        }
+    }
 
     Box(Modifier.fillMaxSize().travelBackdrop()) {
         NavHost(
@@ -122,6 +144,8 @@ fun AppRoot() {
             composable<TripFinanceRoute> { TripFinanceScreen(nav, it.toRoute<TripFinanceRoute>().tripId) }
             composable<TripTimelineRoute> { TripTimelineScreen(nav, it.toRoute<TripTimelineRoute>().tripId) }
             composable<TripGalleryRoute> { TripGalleryScreen(nav, it.toRoute<TripGalleryRoute>().tripId) }
+            composable<TripSharingRoute> { TripSharingScreen(nav, it.toRoute<TripSharingRoute>().tripId) }
+            composable<JoinTripRoute> { JoinTripScreen(nav, it.toRoute<JoinTripRoute>().code) }
 
             composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId) }
             composable<ActivityEditorRoute> { val r = it.toRoute<ActivityEditorRoute>(); ActivityEditorScreen(nav, r.tripId, r.activityId, r.dayId) }

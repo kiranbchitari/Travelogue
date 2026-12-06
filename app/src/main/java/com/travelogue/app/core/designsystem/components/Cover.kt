@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.travelogue.app.core.storage.rememberFilePresent
 import coil3.request.crossfade
 import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
@@ -93,6 +94,12 @@ private fun FramedImage(
     contentDescription: String? = null,
     onImageSize: ((Size) -> Unit)? = null,
 ) {
+    // A shared trip's cover may still be downloading: a placeholder until it lands, then load it.
+    val present = if (model is File) rememberFilePresent(model) else true
+    if (!present) {
+        PhotoPlaceholder(modifier.clipToBounds())
+        return
+    }
     val context = LocalContext.current
     // Zoomed in, the default (frame-sized) decode would look soft, so ask for the full-size cover.
     val sharp = frame.zoom > 1.05f

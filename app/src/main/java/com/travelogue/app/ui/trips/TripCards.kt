@@ -10,6 +10,8 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +31,10 @@ import com.travelogue.app.data.db.entity.ExpenseCategoryEntity
 import com.travelogue.app.data.db.entity.ExpenseEntity
 import com.travelogue.app.data.db.entity.TripEntity
 import com.travelogue.app.data.db.entity.TripPhotoEntity
+import com.travelogue.app.data.sync.TripMember
 import com.travelogue.app.domain.coverFrame
+import com.travelogue.app.ui.common.appContainer
+import com.travelogue.app.ui.trips.members.MemberAvatars
 
 /** Translucent label that sits on top of a photo. */
 @Composable
@@ -59,6 +64,7 @@ fun TripHeroCard(
 ) {
     val trip = summary.trip
     val c = Travel.colors
+    val members = rememberTripMembers(trip.id)
     Box(
         modifier
             .fillMaxWidth()
@@ -72,6 +78,9 @@ fun TripHeroCard(
         Row(Modifier.align(Alignment.TopStart).padding(Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             if (showPhase) PhotoTag(trip.phaseLabel(), dot = trip.status.color())
             if (trip.archived) PhotoTag("Archived")
+        }
+        if (members.size >= 2) {
+            MemberAvatars(members, Modifier.align(Alignment.TopEnd).padding(Space.lg), size = 28.dp, ring = Color.White.copy(alpha = 0.9f))
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(Space.xl)) {
             Text(
@@ -120,6 +129,7 @@ fun TripHeroCard(
 @Composable
 fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val trip = summary.trip
+    val members = rememberTripMembers(trip.id)
     Row(
         modifier.fillMaxWidth().clip(Shapes.md).clickable(onClick = onClick).padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -141,7 +151,13 @@ fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modi
                 )
             }
             Spacer(Modifier.height(2.dp))
-            Text(Fmt.dateRange(trip.startDate, trip.endDate), style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Fmt.dateRange(trip.startDate, trip.endDate), style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+                if (members.size >= 2) {
+                    Spacer(Modifier.width(Space.sm))
+                    MemberAvatars(members, size = 20.dp, ring = Travel.colors.background)
+                }
+            }
         }
         Spacer(Modifier.width(Space.md))
         Column(horizontalAlignment = Alignment.End) {
@@ -149,6 +165,13 @@ fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modi
             Text(Fmt.days(trip.days), style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
         }
     }
+}
+
+/** The people on a trip (empty unless it's been synced), for the shared-trip avatars on cards. */
+@Composable
+private fun rememberTripMembers(tripId: Long): List<TripMember> {
+    val byTrip by appContainer().sharing.membersByTrip.collectAsStateWithLifecycle()
+    return byTrip[tripId].orEmpty()
 }
 
 /** One expense line: category badge, title, subtitle and amount. */

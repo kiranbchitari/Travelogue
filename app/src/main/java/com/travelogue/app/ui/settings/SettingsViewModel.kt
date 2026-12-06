@@ -47,6 +47,12 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     fun setTheme(mode: ThemeMode) = viewModelScope.launch { c.settings.setTheme(mode) }
     fun setAppTheme(theme: AppTheme) = viewModelScope.launch { c.settings.setAppTheme(theme) }
     fun setCurrency(code: String) = viewModelScope.launch { c.settings.setDefaultCurrency(code) }
+    fun setWifiOnlyPhotos(on: Boolean) = viewModelScope.launch {
+        c.settings.setWifiOnlyPhotos(on)
+        // Turning it off may let waiting photos download now.
+        if (!on) c.sync.requestSync()
+    }
+    fun setNotifyTripChanges(on: Boolean) = viewModelScope.launch { c.settings.setNotifyTripChanges(on) }
 
     fun loadDemo() = viewModelScope.launch {
         _busy.value = "Creating sample trips…"
@@ -66,7 +72,8 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun clearAll() = viewModelScope.launch {
         _busy.value = "Clearing all data…"
-        runCatching { c.backup.clearAllData() }
+        // Signed out first, or the next sync would bring the synced trips straight back.
+        runCatching { if (c.accounts.currentUserId != null) c.accounts.signOut(); c.backup.clearAllData() }
             .onSuccess { _message.tryEmit("All data cleared.") }
             .onFailure { _message.tryEmit("Couldn't clear data: ${it.message}") }
         _busy.value = null

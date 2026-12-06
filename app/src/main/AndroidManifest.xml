@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only used for the optional Google Drive backup. -->
+    <!-- Sign-in, sync and sharing with Supabase, and the optional Google Drive backup. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To sync again when the connection comes back, and to keep photo downloads to Wi-Fi when asked. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- "Priya added 4 photos to Goa trip" (asked for only when someone shares a trip). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".TravelogueApp"
@@ -18,10 +22,25 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Invite links: travelogue://join/<code>, opened from the join page on the website. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="travelogue" android:host="join" />
+            </intent-filter>
+            <!-- The same links as web addresses, for people who chose to open them in the app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="kiranbchitari.github.io" android:pathPrefix="/Travelogue/join" />
             </intent-filter>
         </activity>
 

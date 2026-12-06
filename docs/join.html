@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join a trip - Travelogue</title>
+    <meta name="description" content="You've been invited to plan a trip together in Travelogue for Android.">
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#1f4a36">
+    <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+    <link rel="apple-touch-icon" href="images/icon-180.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                const savedTheme = localStorage.getItem('theme');
+                const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+                if (savedTheme === 'light' || (!savedTheme && prefersLight)) {
+                    document.documentElement.classList.add('theme-loading-light');
+                }
+            } catch (e) { /* storage unavailable */ }
+        })();
+    </script>
+    <!-- Shared portfolio design, served from kiranbchitari.github.io -->
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="travelogue.css">
+    <noscript><style>.reveal, .reveal-delay { opacity: 1; transform: none; }</style></noscript>
+    <style>
+        .join-card { padding: 48px; text-align: center; }
+        .join-card .tl-app-icon { margin: 0 auto 20px; }
+        .join-card h1 { margin: 10px 0 14px; font-size: clamp(30px, 5vw, 42px); letter-spacing: -0.03em; }
+        .join-card p { font-size: 18px; line-height: 1.5; color: var(--text-secondary); margin: 0 auto 14px; max-width: 34em; }
+        .join-card .promo-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 28px; }
+        .join-card .join-note { font-size: 15px; margin-top: 24px; }
+        .join-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.08em; }
+        [hidden] { display: none !important; }
+        @media (max-width: 600px) { .join-card { padding: 32px 22px; } }
+    </style>
+</head>
+<body>
+    <script>
+        if (document.documentElement.classList.contains('theme-loading-light')) {
+            document.body.classList.add('light-mode');
+            document.documentElement.classList.remove('theme-loading-light');
+        }
+    </script>
+
+    <nav class="navbar" id="navbar">
+        <div class="nav-content">
+            <a href="/" class="logo">github.com/<span>kiranbchitari</span></a>
+            <ul class="nav-links">
+                <li><a href="/#about" class="nav-link">About</a></li>
+                <li><a href="/#skills" class="nav-link">Skills</a></li>
+                <li><a href="/#ai" class="nav-link">AI</a></li>
+                <li><a href="/#experience" class="nav-link">Experience</a></li>
+                <li><a href="/#projects" class="nav-link">Projects</a></li>
+                <li><a href="/#labs" class="nav-link">Labs</a></li>
+                <li class="dropdown">
+                    <a href="#" class="nav-link dropdown-toggle">Privacy
+                        <svg class="dropdown-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a href="/privacy/kannada-abhyasa.html" class="nav-link">Kannada Abhyasa</a></li>
+                        <li><a href="/privacy/listiq.html" class="nav-link">Listiq</a></li>
+                        <li><a href="/Travelogue/privacy.html" class="nav-link">Travelogue</a></li>
+                    </ul>
+                </li>
+                <li><a href="/#contact" class="nav-link">Contact</a></li>
+            </ul>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" aria-pressed="false">
+                <svg class="theme-icon sun-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <path d="M12 2v2"></path>
+                    <path d="M12 20v2"></path>
+                    <path d="m4.93 4.93 1.41 1.41"></path>
+                    <path d="m17.66 17.66 1.41 1.41"></path>
+                    <path d="M2 12h2"></path>
+                    <path d="M20 12h2"></path>
+                    <path d="m6.34 17.66-1.41 1.41"></path>
+                    <path d="m19.07 4.93-1.41 1.41"></path>
+                </svg>
+                <svg class="theme-icon moon-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3a6 6 0 0 0 9 7.5A9 9 0 1 1 12 3Z"></path>
+                </svg>
+            </button>
+            <button class="mobile-menu-btn" id="mobile-menu-btn" type="button" aria-label="Open menu" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="policy-container">
+        <div class="policy-card glass-card join-card">
+            <img src="images/icon-180.png" alt="" width="72" height="72" class="tl-app-icon tl-app-icon--lg">
+            <span class="last-updated">Travelogue invite</span>
+            <h1>Join a trip</h1>
+
+            <!-- Shown on Android phones -->
+            <div id="join-android" hidden>
+                <p>You've been invited to plan a trip together. Open the link in Travelogue to see the trip and join it.</p>
+                <div class="promo-actions">
+                    <a id="open-app" href="#" class="btn btn-primary">Open in Travelogue</a>
+                    <a href="https://play.google.com/store/apps/details?id=com.travelogue.app" class="btn btn-secondary">Get it on Google Play</a>
+                </div>
+                <p class="join-note">Don't have Travelogue yet? Install it, sign in with Google, then come back and tap this link again.</p>
+            </div>
+
+            <!-- Shown everywhere else -->
+            <div id="join-other" hidden>
+                <p>You've been invited to plan a trip together in Travelogue, an Android app for trip plans, expenses and memories.</p>
+                <p>Open this link on your Android phone with Travelogue installed, and the app will show you the trip so you can join.</p>
+                <div class="promo-actions">
+                    <a href="https://play.google.com/store/apps/details?id=com.travelogue.app" class="btn btn-primary">Travelogue on Google Play</a>
+                    <a href="./" class="btn btn-secondary">About Travelogue</a>
+                </div>
+                <p class="join-note">Invite code: <span id="join-code" class="join-code"></span></p>
+            </div>
+
+            <!-- Shown when the link has no valid code -->
+            <div id="join-missing" hidden>
+                <p>This invite link looks incomplete. Ask the person who invited you to send it again.</p>
+                <div class="promo-actions">
+                    <a href="./" class="btn btn-secondary">About Travelogue</a>
+                </div>
+            </div>
+            <noscript><p>Open this link on your Android phone with Travelogue installed to join the trip.</p></noscript>
+        </div>
+    </main>
+
+    <footer>
+        <div class="footer-content">
+            <p>&copy; 2026 Kiran B Chitari. Built with HTML, CSS &amp; JS.</p>
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            var PLAY = 'https://play.google.com/store/apps/details?id=com.travelogue.app';
+            var raw = new URLSearchParams(window.location.search).get('code') || '';
+            var code = raw.trim().toLowerCase();
+            var show = function (id) { document.getElementById(id).hidden = false; };
+
+            // Same rule as the app: 6 to 32 letters and digits.
+            if (!/^[a-z0-9]{6,32}$/.test(code)) { show('join-missing'); return; }
+
+            if (!/Android/i.test(navigator.userAgent)) {
+                document.getElementById('join-code').textContent = code;
+                show('join-other');
+                return;
+            }
+
+            // Opens the app, or the Play Store when it isn't installed.
+            var intentUrl = 'intent://join/' + code + '#Intent;scheme=travelogue;package=com.travelogue.app;S.browser_fallback_url=' +
+                encodeURIComponent(PLAY) + ';end';
+            document.getElementById('open-app').href = intentUrl;
+            show('join-android');
+
+            // Try once on load; coming back to this page shouldn't bounce into the app again.
+            var key = 'travelogue-join-tried-' + code;
+            var tried = false;
+            try { tried = sessionStorage.getItem(key) === '1'; sessionStorage.setItem(key, '1'); } catch (e) { /* storage unavailable */ }
+            if (!tried) window.location.href = intentUrl;
+        })();
+    </script>
+    <script src="/script.js"></script>
+</body>
+</html>

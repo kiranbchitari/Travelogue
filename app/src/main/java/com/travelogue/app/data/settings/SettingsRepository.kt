@@ -33,6 +33,12 @@ data class AppSettings(
     val demoLoaded: Boolean = false,
     /** Manual rates used to bring every trip into the default currency (Settings → Exchange rates). */
     val exchangeRates: List<ExchangeRate> = emptyList(),
+    /** Photos from shared trips download only on Wi-Fi (or another unmetered connection). */
+    val wifiOnlyPhotos: Boolean = false,
+    /** Notify when other people add things to a shared trip. */
+    val notifyTripChanges: Boolean = true,
+    /** The "Sign in to back up and share" card on Home was closed. */
+    val signInCardDismissed: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -51,6 +57,9 @@ class SettingsRepository(private val context: Context) {
         val holidayExtraPeople = stringPreferencesKey("holiday_extra_people")
         val lastDriveBackup = stringPreferencesKey("last_drive_backup")
         val lastFileBackup = stringPreferencesKey("last_file_backup")
+        val wifiOnlyPhotos = booleanPreferencesKey("wifi_only_photos")
+        val notifyTripChanges = booleanPreferencesKey("notify_trip_changes")
+        val signInCardDismissed = booleanPreferencesKey("sign_in_card_dismissed")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -60,6 +69,9 @@ class SettingsRepository(private val context: Context) {
             defaultCurrency = p[Keys.currency] ?: "INR",
             demoLoaded = p[Keys.demo] ?: false,
             exchangeRates = decodeRates(p[Keys.rates]),
+            wifiOnlyPhotos = p[Keys.wifiOnlyPhotos] ?: false,
+            notifyTripChanges = p[Keys.notifyTripChanges] ?: true,
+            signInCardDismissed = p[Keys.signInCardDismissed] ?: false,
         )
     }
 
@@ -92,6 +104,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAppTheme(theme: AppTheme) { context.dataStore.edit { it[Keys.look] = theme.name } }
     suspend fun setDefaultCurrency(code: String) { context.dataStore.edit { it[Keys.currency] = code.uppercase() } }
     suspend fun setDemoLoaded(v: Boolean) { context.dataStore.edit { it[Keys.demo] = v } }
+    suspend fun setWifiOnlyPhotos(v: Boolean) { context.dataStore.edit { it[Keys.wifiOnlyPhotos] = v } }
+    suspend fun setNotifyTripChanges(v: Boolean) { context.dataStore.edit { it[Keys.notifyTripChanges] = v } }
+    suspend fun setSignInCardDismissed(v: Boolean) { context.dataStore.edit { it[Keys.signInCardDismissed] = v } }
     /** Ids of travellers that loading the sample trips created (as opposed to ones that already existed). */
     suspend fun demoTravellerIds(): List<Long> =
         context.dataStore.data.first()[Keys.demoTravellers].orEmpty().split(',').mapNotNull { it.toLongOrNull() }

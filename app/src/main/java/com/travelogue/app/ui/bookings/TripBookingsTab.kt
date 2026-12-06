@@ -33,7 +33,11 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.core.util.Intents
 import com.travelogue.app.data.db.entity.BookingEntity
 import com.travelogue.app.data.db.entity.BookingType
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -42,6 +46,8 @@ import java.time.LocalTime
 fun TripBookingsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "bookings-$tripId") { TripBookingsViewModel(journal, trips, tripId) }
     val items by vm.bookings.collectAsStateWithLifecycle()
+    val addedBy = rememberAddedBy(SharedTables.BOOKINGS, tripId)
+    val canEdit = rememberCanEdit(tripId)
     var filter by rememberSaveable { mutableStateOf<BookingType?>(null) }
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -57,10 +63,10 @@ fun TripBookingsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 all.isEmpty() -> item {
                     EmptyState(
                         icon = Icons.Rounded.ConfirmationNumber,
-                        title = "No bookings yet",
-                        message = "Flights, trains, ferries and tickets — keep every PNR and confirmation in one place, offline.",
-                        actionLabel = "Add a booking",
-                        onAction = { nav.bookingEditor(tripId) },
+                        title = if (canEdit) "No bookings yet" else "Nothing here yet",
+                        message = if (canEdit) "Flights, trains, ferries and tickets — keep every PNR and confirmation in one place, offline." else "Bookings added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Add a booking" else null,
+                        onAction = if (canEdit) ({ nav.bookingEditor(tripId) }) else null,
                     )
                 }
                 else -> {
@@ -79,18 +85,20 @@ fun TripBookingsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                     val active = filter?.takeIf { types.size > 1 && it in types }
                     val shown = all.filter { active == null || it.booking.type == active }
                     items(shown, key = { it.booking.id }) { item ->
-                        TicketCard(item, { nav.bookingEditor(tripId, item.booking.id) }, Modifier.padding(horizontal = Space.gutter))
+                        TicketCard(item, addedBy[item.booking.id.toString()], { nav.bookingEditor(tripId, item.booking.id) }, Modifier.padding(horizontal = Space.gutter))
                     }
                 }
             }
         }
-        AccentFab(
-            Icons.Rounded.Add,
-            { nav.bookingEditor(tripId) },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
-            contentDescription = "Add booking",
-            label = "Booking",
-        )
+        if (canEdit) {
+            AccentFab(
+                Icons.Rounded.Add,
+                { nav.bookingEditor(tripId) },
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
+                contentDescription = "Add booking",
+                label = "Booking",
+            )
+        }
     }
 }
 
@@ -103,7 +111,7 @@ private fun timeOnly(dt: LocalDateTime?): String? = dt?.takeIf { it.toLocalTime(
 
 /** A boarding-pass style card: header, route, perforation, details stub. */
 @Composable
-private fun TicketCard(item: BookingItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun TicketCard(item: BookingItem, addedBy: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val b: BookingEntity = item.booking
     val c = Travel.colors
     val context = LocalContext.current
@@ -116,6 +124,7 @@ private fun TicketCard(item: BookingItem, onClick: () -> Unit, modifier: Modifie
                 Text(b.title, style = Travel.type.titleSmall, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = listOf(b.type.label, b.provider).filter { it.isNotBlank() }.joinToString(" · ")
                 Text(sub, style = Travel.type.bodySmall, color = c.inkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (addedBy != null) AddedByLabel(addedBy, Modifier.padding(top = Space.xxs))
             }
             Tag(b.paymentStatus.label, color = b.paymentStatus.color())
         }

@@ -1,5 +1,6 @@
 package com.travelogue.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -18,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.travelogue.app.core.designsystem.theme.ThemeMode
 import com.travelogue.app.core.designsystem.theme.TravelogueTheme
 import com.travelogue.app.data.settings.AppSettings
+import com.travelogue.app.ui.navigation.AppLinks
 import com.travelogue.app.ui.navigation.AppRoot
 
 class MainActivity : ComponentActivity() {
@@ -27,6 +29,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { !ready }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) AppLinks.offer(intent)
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null as AppSettings?)
             val s = settings ?: return@setContent
@@ -56,5 +59,11 @@ class MainActivity : ComponentActivity() {
                 AppRoot()
             }
         }
+    }
+
+    // Opened again from a notification or an invite link while already running (launchMode singleTask).
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        AppLinks.offer(intent)
     }
 }

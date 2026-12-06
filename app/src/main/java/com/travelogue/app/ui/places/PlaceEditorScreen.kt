@@ -23,7 +23,12 @@ import com.travelogue.app.core.designsystem.components.*
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.data.db.entity.PlaceCategory
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.ViewOnlyBanner
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -32,6 +37,8 @@ fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
     val context = LocalContext.current
     val saved by vm.savedPhotos.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.PLACES, placeId)
+    val canEdit = rememberCanEdit(tripId)
 
     LaunchedEffect(vm) { vm.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     LaunchedEffect(vm.finished) { if (vm.finished) nav.back() }
@@ -41,8 +48,10 @@ fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
         subtitle = if (vm.isNew) "Add it to your travel journal" else null,
         onBack = nav::back,
         actions = {
-            if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete place", tint = Travel.colors.danger)
-            CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            if (canEdit) {
+                if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete place", tint = Travel.colors.danger)
+                CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            }
         },
     ) { padding ->
         if (!vm.loaded) {
@@ -60,6 +69,7 @@ fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
                 .padding(top = Space.sm, bottom = Space.huge),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             FormSection("The place") {
                 FormField("Name", f.name, { v -> vm.update { copy(name = v) } }, placeholder = "e.g. Palolem Beach", error = e.name, capitalization = KeyboardCapitalization.Words)
                 Column {
@@ -114,13 +124,15 @@ fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
                 )
             }
 
-            PrimaryButton(
-                if (vm.isNew) "Save place" else "Save changes",
-                vm::save,
-                Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.Check,
-                loading = vm.saving,
-            )
+            if (canEdit) {
+                PrimaryButton(
+                    if (vm.isNew) "Save place" else "Save changes",
+                    vm::save,
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Check,
+                    loading = vm.saving,
+                )
+            }
         }
     }
 

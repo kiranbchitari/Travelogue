@@ -3,6 +3,7 @@ package com.travelogue.app.ui.trips.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travelogue.app.data.db.entity.*
+import com.travelogue.app.data.sync.TripMember
 import com.travelogue.app.di.AppContainer
 import com.travelogue.app.domain.Analytics
 import com.travelogue.app.domain.CurrencyConverter
@@ -26,7 +27,17 @@ data class TripDetailState(
     val photoCount: Int = 0,
     val recentDiary: List<DiaryEntryEntity> = emptyList(),
     val diaryCount: Int = 0,
-)
+    /** People on the trip once it has synced, owner first. Two or more means it's shared. */
+    val members: List<TripMember> = emptyList(),
+    /** False only for viewers of someone else's trip. */
+    val canEdit: Boolean = true,
+    /** The signed-in user's id, or null when signed out. */
+    val meId: String? = null,
+) {
+    val shared get() = members.size >= 2
+}
+
+private data class People(val members: List<TripMember>, val canEdit: Boolean, val meId: String?)
 
 private data class Money(
     val trip: TripEntity?,
@@ -54,7 +65,8 @@ class TripDetailViewModel(private val c: AppContainer, val tripId: Long) : ViewM
             c.journal.observeHotels(tripId), c.journal.observePlaces(tripId), c.photos.observeForTrip(tripId),
             c.diary.observeForTrip(tripId), ::Journal,
         ),
-    ) { m, j ->
+        combine(c.sharing.members(tripId), c.sharing.canEdit(tripId), c.accounts.account) { people, edit, a -> People(people, edit, a?.id) },
+    ) { m, j, people ->
         val trip = m.trip
         if (trip == null) {
             TripDetailState(loaded = true)
@@ -74,9 +86,23 @@ class TripDetailViewModel(private val c: AppContainer, val tripId: Long) : ViewM
                 photoCount = j.photos.size,
                 recentDiary = j.diary.take(3),
                 diaryCount = j.diary.size,
+                members = people.members,
+                canEdit = people.canEdit,
+                meId = people.meId,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripDetailState())
+
+    /**
+     * True when this is someone else's shared trip that we joined. Deleting it then only takes us off
+     * the trip (the sync calls leave_trip); it stays for everyone else.
+     */
+    val joined: StateFlow<Boolean> = combine(c.sharing.observeTripSync(tripId), c.accounts.account) { row, a ->
+        a != null && row?.owner != null && row.owner != a.id
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** Pull to refresh: syncs now. Returns false when it didn't work (the status line says why). */
+    suspend fun refresh(): Boolean = c.sync.syncNow().isSuccess
 
     fun setStatus(status: TripStatus) = viewModelScope.launch { c.trips.setStatus(tripId, status) }
 

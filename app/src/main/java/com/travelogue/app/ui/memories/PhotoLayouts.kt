@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -22,7 +24,7 @@ import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.data.db.entity.TripPhotoEntity
 
-/** One photo with optional "+N" overlay and favourite heart. */
+/** One photo with optional "+N" overlay, favourite heart and "still uploading" badge. */
 @Composable
 fun PhotoTile(
     photo: TripPhotoEntity,
@@ -30,6 +32,7 @@ fun PhotoTile(
     shape: Shape = Shapes.xs,
     overlayText: String? = null,
     showFavourite: Boolean = true,
+    uploading: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Box(modifier.clip(shape).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)) {
@@ -44,6 +47,14 @@ fun PhotoTile(
                 Icons.Rounded.Favorite, "Favourite", tint = Color.White,
                 modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp),
             )
+        }
+        if (uploading) {
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.CloudUpload, "Waiting to upload", tint = Color.White, modifier = Modifier.size(13.dp))
+            }
         }
     }
 }
@@ -152,6 +163,7 @@ fun LazyListScope.photoGridRows(
     photos: List<TripPhotoEntity>,
     keyPrefix: String,
     columns: Int = 3,
+    uploading: Set<Long> = emptySet(),
     onClick: (TripPhotoEntity) -> Unit,
 ) {
     val rows = photos.chunked(columns)
@@ -162,7 +174,7 @@ fun LazyListScope.photoGridRows(
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             rows[i].forEach { ph ->
-                PhotoTile(ph, Modifier.weight(1f).aspectRatio(1f)) { onClick(ph) }
+                PhotoTile(ph, Modifier.weight(1f).aspectRatio(1f), uploading = ph.id in uploading) { onClick(ph) }
             }
             repeat(columns - rows[i].size) { Spacer(Modifier.weight(1f)) }
         }

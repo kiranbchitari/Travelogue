@@ -31,6 +31,8 @@ import com.travelogue.app.ui.backup.rememberBackupImporter
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.tabContentPadding
 import com.travelogue.app.ui.navigation.Nav
+import com.travelogue.app.ui.status.SyncRefreshBox
+import com.travelogue.app.ui.status.SyncStatusLine
 
 @Composable
 fun TripsScreen(nav: Nav) {
@@ -38,7 +40,8 @@ fun TripsScreen(nav: Nav) {
     val s by vm.state.collectAsStateWithLifecycle()
     val importBackup = rememberBackupImporter()
 
-    Box(Modifier.fillMaxSize()) {
+    // Pull down to sync (signed in only).
+    SyncRefreshBox(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = tabContentPadding()) {
             item {
                 LargeHeader(
@@ -54,6 +57,8 @@ fun TripsScreen(nav: Nav) {
                         }
                     },
                 )
+                // Only shows when sync needs attention.
+                SyncStatusLine(Modifier.padding(horizontal = Space.gutter).padding(top = Space.xs, bottom = Space.sm), quietWhenOk = true)
             }
 
             if (!s.loaded) {

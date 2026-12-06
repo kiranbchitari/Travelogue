@@ -31,9 +31,15 @@ FIND TIME OFF TOGETHER
 • Choose who's coming and see the stretches of 3, 5 or 7+ days you all have off
 • Leave ideas show where a day or two of leave opens up a long weekend
 
+PLAN TOGETHER
+• Optional sign-in with Google keeps your trips in sync on all your phones
+• Invite travel companions by email, link or QR code, and add photos, places and memories together
+• Let people edit, or just view
+• See who added what, and get a notification when someone adds to a shared trip
+
 PRIVATE BY DESIGN
-• Works offline. Everything is stored on your phone
-• No account, no ads, no analytics, no tracking
+• Works offline. Everything is saved on your phone, and syncs only if you sign in
+• No ads, no analytics, no tracking
 • Optional backup to your own Google Drive, into a "Travelogue Backups" folder. Travelogue can only see the files it creates there
 • Export any trip, or everything, as a ZIP and restore it on another phone
 

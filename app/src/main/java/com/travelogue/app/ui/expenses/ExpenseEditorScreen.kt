@@ -34,7 +34,12 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.ExpenseCategoryEntity
 import com.travelogue.app.data.db.entity.PaymentMethod
 import com.travelogue.app.data.db.entity.SplitType
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.SharedTables
+import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlin.math.abs
 
@@ -45,6 +50,8 @@ fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long) {
     val categories by vm.categories.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.EXPENSES, expenseId)
+    val canEdit = rememberCanEdit(tripId)
 
     val toast: (String) -> Unit = { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
 
@@ -53,10 +60,10 @@ fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long) {
         subtitle = vm.trip?.name,
         onBack = nav::back,
         actions = {
-            if (vm.isEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete expense", tint = Travel.colors.danger)
+            if (vm.isEdit && canEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete expense", tint = Travel.colors.danger)
         },
         bottomBar = {
-            Box(
+            if (canEdit) Box(
                 Modifier
                     .fillMaxWidth()
                     .background(Travel.colors.background)
@@ -88,6 +95,7 @@ fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long) {
                 .padding(top = Space.sm, bottom = Space.xxxl),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             AmountHero(vm)
 
             FormSection("Details") {

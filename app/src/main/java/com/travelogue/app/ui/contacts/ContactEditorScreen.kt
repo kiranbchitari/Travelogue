@@ -23,7 +23,12 @@ import com.travelogue.app.core.designsystem.components.*
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.data.db.entity.ContactType
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.SharedTables
+import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -32,6 +37,8 @@ fun ContactEditorScreen(nav: Nav, tripId: Long, contactId: Long) {
     val context = LocalContext.current
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.CONTACTS, contactId)
+    val canEdit = rememberCanEdit(tripId)
 
     LaunchedEffect(vm) { vm.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     LaunchedEffect(vm.finished) { if (vm.finished) nav.back() }
@@ -41,8 +48,10 @@ fun ContactEditorScreen(nav: Nav, tripId: Long, contactId: Long) {
         subtitle = "Saved only inside Travelogue",
         onBack = nav::back,
         actions = {
-            if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete contact", tint = Travel.colors.danger)
-            CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            if (canEdit) {
+                if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete contact", tint = Travel.colors.danger)
+                CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            }
         },
     ) { padding ->
         if (!vm.loaded) {
@@ -60,6 +69,7 @@ fun ContactEditorScreen(nav: Nav, tripId: Long, contactId: Long) {
                 .padding(top = Space.sm, bottom = Space.huge),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             FormSection("Who") {
                 FormField("Name", f.name, { v -> vm.update { copy(name = v) } }, placeholder = "e.g. Ramesh (driver)", error = e.name, capitalization = KeyboardCapitalization.Words)
                 Column {
@@ -110,13 +120,15 @@ fun ContactEditorScreen(nav: Nav, tripId: Long, contactId: Long) {
                 FormField("Notes", f.notes, { v -> vm.update { copy(notes = v) } }, placeholder = "Rates agreed, timings…", singleLine = false, minLines = 2)
             }
 
-            PrimaryButton(
-                if (vm.isNew) "Save contact" else "Save changes",
-                vm::save,
-                Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.Check,
-                loading = vm.saving,
-            )
+            if (canEdit) {
+                PrimaryButton(
+                    if (vm.isNew) "Save contact" else "Save changes",
+                    vm::save,
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Check,
+                    loading = vm.saving,
+                )
+            }
         }
     }
 

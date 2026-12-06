@@ -35,7 +35,12 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.Mood
 import com.travelogue.app.data.db.entity.TripPhotoEntity
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.ViewOnlyBanner
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -46,6 +51,8 @@ fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long) {
     val suggestions by vm.tagSuggestions.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.DIARY, entryId)
+    val canEdit = rememberCanEdit(tripId)
 
     LaunchedEffect(vm.finished) { if (vm.finished) nav.back() }
     LaunchedEffect(vm.message) {
@@ -61,10 +68,10 @@ fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long) {
         subtitle = vm.trip?.name,
         onBack = tryBack,
         actions = {
-            if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete entry", tint = Travel.colors.danger)
+            if (!vm.isNew && canEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete entry", tint = Travel.colors.danger)
         },
         bottomBar = {
-            Box(
+            if (canEdit) Box(
                 Modifier.fillMaxWidth().background(Travel.colors.background).navigationBarsPadding().imePadding()
                     .padding(horizontal = Space.gutter, vertical = Space.md),
             ) {
@@ -87,6 +94,7 @@ fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long) {
                 .padding(horizontal = Space.gutter).padding(top = Space.sm, bottom = Space.xxl),
             verticalArrangement = Arrangement.spacedBy(Space.xl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             TitleField(vm.title, vm::updateTitle, vm.titleError)
 
             Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {

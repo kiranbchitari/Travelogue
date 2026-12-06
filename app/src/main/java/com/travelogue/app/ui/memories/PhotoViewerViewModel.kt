@@ -8,6 +8,8 @@ import com.travelogue.app.data.repository.DiaryRepository
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
 import com.travelogue.app.data.repository.TripRepository
+import com.travelogue.app.data.sync.AccountRepository
+import com.travelogue.app.data.sync.CollaborationRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -23,9 +25,17 @@ class PhotoViewerViewModel(
     diary: DiaryRepository,
     journal: JournalRepository,
     private val photos: PhotoRepository,
+    sharing: CollaborationRepository,
+    accounts: AccountRepository,
     tripId: Long,
     favouritesOnly: Boolean,
 ) : ViewModel() {
+    /** Trips the signed-in user can only view; their photos can't be changed here. */
+    val viewOnlyTrips: StateFlow<Set<Long>> = combine(sharing.membersByTrip, accounts.account) { byTrip, a ->
+        if (a == null) emptySet()
+        else byTrip.filterValues { people -> people.firstOrNull { it.userId == a.id }?.canEdit == false }.keys
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     /**
      * The set of photos is frozen when the viewer opens, so un-hearting a photo in the favourites
      * view doesn't yank it out from under the pager. Deleted photos still disappear.

@@ -39,7 +39,12 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.core.util.Intents
 import com.travelogue.app.data.db.entity.BookingType
 import com.travelogue.app.data.db.entity.PaymentStatus
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.SharedTables
+import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
@@ -50,6 +55,8 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
     val context = LocalContext.current
     val saved by vm.attachments.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    val lastEdit = rememberLastEdit(SharedTables.BOOKINGS, bookingId)
+    val canEdit = rememberCanEdit(tripId)
     val pickDocs = rememberDocumentPicker(vm::addAttachments)
     val pickImages = rememberImagePicker(true, vm::addAttachments)
 
@@ -60,8 +67,10 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
         title = if (vm.isNew) "New booking" else "Edit booking",
         onBack = nav::back,
         actions = {
-            if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete booking", tint = Travel.colors.danger)
-            CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            if (canEdit) {
+                if (!vm.isNew) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete booking", tint = Travel.colors.danger)
+                CircleIconButton(Icons.Rounded.Check, vm::save, contentDescription = "Save", tint = Travel.colors.onAccent, background = Travel.colors.accent)
+            }
         },
     ) { padding ->
         if (!vm.loaded) {
@@ -79,6 +88,7 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
                 .padding(top = Space.sm, bottom = Space.huge),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             FormSection("Booking") {
                 Column {
                     Text("Type", style = Travel.type.label, color = Travel.colors.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -178,13 +188,15 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
                 FormField("Notes", f.notes, { v -> vm.update { copy(notes = v) } }, placeholder = "Seat, coach, terminal, baggage…", singleLine = false, minLines = 3)
             }
 
-            PrimaryButton(
-                if (vm.isNew) "Save booking" else "Save changes",
-                vm::save,
-                Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.Check,
-                loading = vm.saving,
-            )
+            if (canEdit) {
+                PrimaryButton(
+                    if (vm.isNew) "Save booking" else "Save changes",
+                    vm::save,
+                    Modifier.fillMaxWidth(),
+                    icon = Icons.Rounded.Check,
+                    loading = vm.saving,
+                )
+            }
         }
     }
 

@@ -37,6 +37,19 @@ class Nav(val controller: NavHostController) {
     fun tripFinance(tripId: Long) = go(TripFinanceRoute(tripId))
     fun tripTimeline(tripId: Long) = go(TripTimelineRoute(tripId))
     fun tripGallery(tripId: Long) = go(TripGalleryRoute(tripId))
+    fun tripSharing(tripId: Long) = go(TripSharingRoute(tripId))
+    fun joinTrip(code: String) = go(JoinTripRoute(code))
+
+    /** After joining from an invite link, replace the join screen with the trip. */
+    fun replaceJoinWithTrip(tripId: Long) = controller.navigate(TripDetailRoute(tripId)) {
+        popUpTo<JoinTripRoute> { inclusive = true }
+        launchSingleTop = true
+    }
+
+    /** After leaving a shared trip it is gone from this phone: close its screens. */
+    fun leftTrip() {
+        if (!controller.popBackStack<TripDetailRoute>(inclusive = true)) back()
+    }
 
     /** After creating a trip, replace the editor with the new trip's detail screen. */
     fun replaceWithTrip(tripId: Long) = controller.navigate(TripDetailRoute(tripId)) {

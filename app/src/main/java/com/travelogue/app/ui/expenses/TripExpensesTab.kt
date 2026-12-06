@@ -25,7 +25,10 @@ import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import java.time.LocalDate
 
@@ -34,6 +37,8 @@ fun TripExpensesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "trip-expenses-$tripId") { TripExpensesViewModel(this, tripId) }
     val ui by vm.state.collectAsStateWithLifecycle()
     var showDates by remember { mutableStateOf(false) }
+    val addedBy = rememberAddedBy(SharedTables.EXPENSES, tripId)
+    val canEdit = rememberCanEdit(tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(modifier.fillMaxSize()) {
@@ -46,10 +51,10 @@ fun TripExpensesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 item {
                     EmptyState(
                         Icons.Rounded.ReceiptLong,
-                        "No expenses yet",
-                        "Log every coffee, cab and souvenir. Totals, splits and charts build themselves.",
-                        actionLabel = "Add expense",
-                        onAction = { nav.expenseEditor(tripId) },
+                        if (canEdit) "No expenses yet" else "Nothing here yet",
+                        if (canEdit) "Log every coffee, cab and souvenir. Totals, splits and charts build themselves." else "Expenses added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Add expense" else null,
+                        onAction = if (canEdit) ({ nav.expenseEditor(tripId) }) else null,
                     )
                 }
             }
@@ -141,6 +146,7 @@ fun TripExpensesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                             category = e.categoryId?.let { money.categoryById[it] },
                             meta = expenseMeta(e, e.paidByTravellerId?.let { money.travellerNames[it] }),
                             convertedLabel = money.convertedLabel(e),
+                            addedBy = addedBy[e.id.toString()],
                             onClick = { nav.expenseEditor(tripId, e.id) },
                         )
                     }
@@ -148,16 +154,18 @@ fun TripExpensesTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
             }
         }
 
-        AccentFab(
-            icon = Icons.Rounded.Add,
-            onClick = { nav.expenseEditor(tripId) },
-            contentDescription = "Add expense",
-            label = "Expense",
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(Space.gutter),
-        )
+        if (canEdit) {
+            AccentFab(
+                icon = Icons.Rounded.Add,
+                onClick = { nav.expenseEditor(tripId) },
+                contentDescription = "Add expense",
+                label = "Expense",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(Space.gutter),
+            )
+        }
     }
 
     val money = ui.money

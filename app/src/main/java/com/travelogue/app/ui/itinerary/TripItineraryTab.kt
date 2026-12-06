@@ -40,7 +40,10 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.ActivityStatus
 import com.travelogue.app.data.db.entity.ItineraryActivityEntity
 import com.travelogue.app.data.db.entity.ItineraryDayEntity
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import java.time.LocalDate
 
@@ -57,6 +60,8 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
         ?: days.firstOrNull { it.date == LocalDate.now() }
         ?: days.firstOrNull()
     val currency = state.trip?.currency ?: "INR"
+    val addedBy = rememberAddedBy(SharedTables.ACTIVITIES, tripId)
+    val canEdit = rememberCanEdit(tripId)
 
     var actionsFor by remember { mutableStateOf<ItineraryActivityEntity?>(null) }
     var moveFor by remember { mutableStateOf<ItineraryActivityEntity?>(null) }
@@ -72,7 +77,7 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(
         listState = listState,
-        canReorder = { it is Long },
+        canReorder = { canEdit && it is Long },
         onMove = { from, to ->
             val i = order.indexOf(from as Long)
             val j = order.indexOf(to as Long)
@@ -96,10 +101,10 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 item {
                     EmptyState(
                         Icons.Rounded.CalendarMonth,
-                        "No days planned yet",
-                        "Add a day to start shaping your itinerary, one activity at a time.",
-                        actionLabel = "Add a day",
-                        onAction = { vm.addDay { selectedDayId = it } },
+                        if (canEdit) "No days planned yet" else "Nothing here yet",
+                        if (canEdit) "Add a day to start shaping your itinerary, one activity at a time." else "The plan for this trip will show up here.",
+                        actionLabel = if (canEdit) "Add a day" else null,
+                        onAction = if (canEdit) ({ vm.addDay { selectedDayId = it } }) else null,
                     )
                 }
             } else {
@@ -110,16 +115,16 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 val byId = dayActivities.associateBy { it.id }
                 val activities = order.mapNotNull { byId[it] }
                 item(key = "header-${selected.id}") {
-                    DayHeader(selected, state.dayNumber(selected), activities, currency) { editDay = selected }
+                    DayHeader(selected, state.dayNumber(selected), activities, currency, onEdit = if (canEdit) ({ editDay = selected }) else null)
                 }
                 if (activities.isEmpty()) {
                     item(key = "empty-${selected.id}") {
                         EmptyState(
                             Icons.Rounded.WbSunny,
                             "A free day",
-                            "Nothing planned yet. Add sights, meals or simply a long walk.",
-                            actionLabel = "Add activity",
-                            onAction = { nav.activityEditor(tripId, dayId = selected.id) },
+                            if (canEdit) "Nothing planned yet. Add sights, meals or simply a long walk." else "Nothing planned for this day yet.",
+                            actionLabel = if (canEdit) "Add activity" else null,
+                            onAction = if (canEdit) ({ nav.activityEditor(tripId, dayId = selected.id) }) else null,
                         )
                     }
                 } else {
@@ -129,7 +134,7 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                         Box(
                             Modifier
                                 .animateItem(placementSpec = if (dragging) null else androidx.compose.animation.core.spring(stiffness = 600f))
-                                .reorderable(reorder, a.id),
+                                .then(if (canEdit) Modifier.reorderable(reorder, a.id) else Modifier),
                         ) {
                             TimelineActivity(
                                 activity = a,
@@ -137,12 +142,13 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                                 isLast = i == activities.lastIndex,
                                 currency = currency,
                                 onClick = { nav.activityEditor(tripId, a.id, a.dayId) },
-                                onToggle = { vm.toggleCompleted(a) },
-                                onMore = { actionsFor = a },
+                                onToggle = if (canEdit) ({ vm.toggleCompleted(a) }) else null,
+                                onMore = if (canEdit) ({ actionsFor = a }) else null,
+                                addedBy = addedBy[a.id.toString()],
                             )
                         }
                     }
-                    if (activities.size > 1) {
+                    if (activities.size > 1 && canEdit) {
                         item(key = "reorder-hint") {
                             Text(
                                 "Press and hold an activity, then drag to reorder",
@@ -153,7 +159,7 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                         }
                     }
                 }
-                item(key = "day-actions") {
+                if (canEdit) item(key = "day-actions") {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = Space.gutter, vertical = Space.xxl),
                         horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -173,7 +179,7 @@ fun TripItineraryTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
             }
         }
 
-        if (selected != null) {
+        if (selected != null && canEdit) {
             AccentFab(
                 Icons.Rounded.Add,
                 { nav.activityEditor(tripId, dayId = selected.id) },
@@ -282,12 +288,13 @@ private fun DayHeader(
     number: Int,
     activities: List<ItineraryActivityEntity>,
     currency: String,
-    onEdit: () -> Unit,
+    /** Null when the trip is view-only. */
+    onEdit: (() -> Unit)?,
 ) {
     val c = Travel.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = Space.gutter)) {
         Row(
-            Modifier.fillMaxWidth().clip(Shapes.sm).clickable(onClick = onEdit),
+            Modifier.fillMaxWidth().clip(Shapes.sm).clickable(enabled = onEdit != null) { onEdit?.invoke() },
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(Modifier.weight(1f)) {
@@ -299,7 +306,7 @@ private fun DayHeader(
                     color = c.ink,
                 )
             }
-            Icon(Icons.Rounded.Edit, "Edit day", tint = c.inkFaint, modifier = Modifier.padding(bottom = 6.dp).size(18.dp))
+            if (onEdit != null) Icon(Icons.Rounded.Edit, "Edit day", tint = c.inkFaint, modifier = Modifier.padding(bottom = 6.dp).size(18.dp))
         }
         if (day.notes.isNotBlank()) {
             Spacer(Modifier.height(Space.sm))

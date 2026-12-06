@@ -30,7 +30,12 @@ import com.travelogue.app.data.db.entity.ItineraryDayEntity
 import com.travelogue.app.data.db.entity.TripEntity
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.TripRepository
+import com.travelogue.app.ui.common.EditedByBanner
+import com.travelogue.app.ui.common.SharedTables
+import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -168,13 +173,15 @@ fun ActivityEditorScreen(nav: Nav, tripId: Long, activityId: Long, dayId: Long) 
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     val currency = vm.trip?.currency ?: "INR"
+    val lastEdit = rememberLastEdit(SharedTables.ACTIVITIES, activityId)
+    val canEdit = rememberCanEdit(tripId)
 
     ScreenScaffold(
         title = if (vm.isEdit) "Edit activity" else "New activity",
         subtitle = vm.trip?.name,
         onBack = nav::back,
         actions = {
-            if (vm.isEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = Travel.colors.danger)
+            if (vm.isEdit && canEdit) CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = Travel.colors.danger)
         },
     ) { padding ->
         if (!vm.loaded) {
@@ -190,6 +197,7 @@ fun ActivityEditorScreen(nav: Nav, tripId: Long, activityId: Long, dayId: Long) 
                 .padding(horizontal = Space.gutter, vertical = Space.lg),
             verticalArrangement = Arrangement.spacedBy(Space.xxl),
         ) {
+            if (canEdit) EditedByBanner(lastEdit) else ViewOnlyBanner()
             FormSection("Activity") {
                 FormField("Name", vm.name, { vm.name = it }, placeholder = "e.g. Sunrise at Tiger Hill", error = vm.nameError)
                 DropdownField(
@@ -239,17 +247,19 @@ fun ActivityEditorScreen(nav: Nav, tripId: Long, activityId: Long, dayId: Long) 
                 FormField("Notes", vm.notes, { vm.notes = it }, placeholder = "Tips, booking details, thoughts…", singleLine = false, minLines = 3)
             }
 
-            PrimaryButton(
-                if (vm.isEdit) "Save changes" else "Add activity",
-                {
-                    vm.save(
-                        onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
-                        onDone = nav::back,
-                    )
-                },
-                Modifier.fillMaxWidth(),
-                loading = vm.saving,
-            )
+            if (canEdit) {
+                PrimaryButton(
+                    if (vm.isEdit) "Save changes" else "Add activity",
+                    {
+                        vm.save(
+                            onError = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
+                            onDone = nav::back,
+                        )
+                    },
+                    Modifier.fillMaxWidth(),
+                    loading = vm.saving,
+                )
+            }
             Spacer(Modifier.navigationBarsPadding())
         }
     }

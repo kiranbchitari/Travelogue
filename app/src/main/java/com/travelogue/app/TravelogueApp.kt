@@ -1,16 +1,50 @@
 package com.travelogue.app
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import com.travelogue.app.data.sync.SyncWorker
 import com.travelogue.app.di.AppContainer
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class TravelogueApp : Application() {
     lateinit var container: AppContainer
         private set
 
+    /** Activities started and not yet stopped: above zero means the app is on screen. */
+    private var started = 0
+    val inForeground get() = started > 0
+
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) { started++ }
+            override fun onActivityStopped(activity: Activity) { started-- }
+            override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+            override fun onActivityResumed(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+        // Syncs with Supabase whenever someone is signed in; does nothing otherwise.
+        container.sync.start()
+        SyncWorker.schedule(this)
+        // Tell people (while the app is closed) what others added to shared trips, and about trips taken away.
+        container.sync.onActivity = { items ->
+            if (!inForeground && container.settings.current().notifyTripChanges) container.notifier.notifyActivity(items)
+        }
+        container.appScope.launch {
+            var seen: Set<String>? = null
+            container.sharedTrips.notices.collect { list ->
+                val before = seen
+                seen = list.map { it.id }.toSet()
+                if (before != null && !inForeground && container.settings.current().notifyTripChanges) {
+                    list.filter { it.id !in before }.forEach(container.notifier::notifyNotice)
+                }
+            }
+        }
         container.appScope.launch {
             container.expenses.ensureDefaultCategories()
             // An import cut off by the app being killed may have left a trip's files in staging.

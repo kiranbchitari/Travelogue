@@ -17,6 +17,7 @@ import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.TripPhotoEntity
+import com.travelogue.app.ui.common.AddedByLabel
 import com.travelogue.app.ui.memories.PhotoCollage
 
 /**
@@ -32,6 +33,8 @@ fun DiaryEntryCard(
     modifier: Modifier = Modifier,
     mirrored: Boolean = false,
     showDate: Boolean = false,
+    /** First name of whoever else added it, on a shared trip. */
+    addedBy: String? = null,
 ) {
     val e = model.entry
     SurfaceCard(modifier.fillMaxWidth(), onClick = onClick, contentPadding = PaddingValues(0.dp)) {
@@ -73,6 +76,10 @@ fun DiaryEntryCard(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     model.tags.forEach { Tag("#$it", color = Travel.colors.secondary) }
                 }
+            }
+            if (addedBy != null) {
+                Spacer(Modifier.height(Space.md))
+                AddedByLabel(addedBy)
             }
         }
     }

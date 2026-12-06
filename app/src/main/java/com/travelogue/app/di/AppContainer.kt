@@ -7,6 +7,14 @@ import com.travelogue.app.data.backup.DemoDataSeeder
 import com.travelogue.app.data.db.AppDatabase
 import com.travelogue.app.data.repository.*
 import com.travelogue.app.data.settings.SettingsRepository
+import com.travelogue.app.data.sync.AccountRepository
+import com.travelogue.app.data.sync.CollaborationRepository
+import com.travelogue.app.data.sync.NetworkMonitor
+import com.travelogue.app.data.sync.SharedTrips
+import com.travelogue.app.data.sync.SupabaseBackend
+import com.travelogue.app.data.sync.SyncEngine
+import com.travelogue.app.data.sync.SyncManager
+import com.travelogue.app.data.sync.TripNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,5 +40,17 @@ class AppContainer(context: Context) {
     val holidays: HolidayRepository by lazy { HolidayRepository(database) }
 
     val backup: BackupManager by lazy { BackupManager(appContext, database, media, expenses, settings) }
+    // Supabase backend: account, sync and sharing.
+    val supabase by lazy { SupabaseBackend.create() }
+    val accounts: AccountRepository by lazy { AccountRepository(supabase, appScope) }
+    val network: NetworkMonitor by lazy { NetworkMonitor(appContext, appScope) }
+    val sharedTrips: SharedTrips by lazy { SharedTrips(database.syncDao(), appScope) }
+    val syncEngine: SyncEngine by lazy {
+        SyncEngine(supabase, database, media, sharedTrips) { !settings.current().wifiOnlyPhotos || network.isUnmetered() }
+    }
+    val sync: SyncManager by lazy { SyncManager(supabase, syncEngine, accounts, database.syncDao(), network, appScope) }
+    val sharing: CollaborationRepository by lazy { CollaborationRepository(supabase, database, media, sync, syncEngine, accounts, sharedTrips) }
+    val notifier: TripNotifier by lazy { TripNotifier(appContext) }
+
     val demo: DemoDataSeeder by lazy { DemoDataSeeder(appContext, database, media, trips, expenses, journal, diary, photos, settings) }
 }

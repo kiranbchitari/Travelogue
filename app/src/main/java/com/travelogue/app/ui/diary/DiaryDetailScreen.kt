@@ -29,7 +29,11 @@ import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.memories.storyDayNumber
 import com.travelogue.app.ui.navigation.Nav
 
@@ -50,6 +54,8 @@ fun DiaryDetailScreen(nav: Nav, entryId: Long) {
         return
     }
     val hero = state.photos.firstOrNull()
+    val addedBy = rememberAddedBy(SharedTables.DIARY, entry.tripId)[entry.id.toString()]
+    val canEdit = rememberCanEdit(entry.tripId)
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize().background(c.background)) {
@@ -94,6 +100,10 @@ fun DiaryDetailScreen(nav: Nav, entryId: Long) {
                     if (state.tags.isNotEmpty()) {
                         Spacer(Modifier.height(Space.md))
                         Text(state.tags.joinToString("   ") { "#$it" }, style = Travel.type.label, color = c.secondary)
+                    }
+                    if (addedBy != null) {
+                        Spacer(Modifier.height(Space.md))
+                        AddedByLabel(addedBy)
                     }
                     Spacer(Modifier.height(Space.xl))
                     Hairline()
@@ -158,13 +168,15 @@ fun DiaryDetailScreen(nav: Nav, entryId: Long) {
         ) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, nav::back, contentDescription = "Back", background = c.card.copy(alpha = 0.92f))
             Spacer(Modifier.weight(1f))
-            CircleIconButton(Icons.Rounded.Edit, { nav.diaryEditor(entry.tripId, entry.id) }, contentDescription = "Edit", background = c.card.copy(alpha = 0.92f))
-            Spacer(Modifier.width(Space.sm))
-            CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = c.danger, background = c.card.copy(alpha = 0.92f))
+            if (canEdit) {
+                CircleIconButton(Icons.Rounded.Edit, { nav.diaryEditor(entry.tripId, entry.id) }, contentDescription = "Edit", background = c.card.copy(alpha = 0.92f))
+                Spacer(Modifier.width(Space.sm))
+                CircleIconButton(Icons.Rounded.DeleteOutline, { confirmDelete = true }, contentDescription = "Delete", tint = c.danger, background = c.card.copy(alpha = 0.92f))
+            }
         }
     }
 
-    if (confirmDelete) {
+    if (confirmDelete && canEdit) {
         ConfirmDialog(
             title = "Delete this entry?",
             message = "\"${entry.title}\" and its photos will be permanently removed from this device.",

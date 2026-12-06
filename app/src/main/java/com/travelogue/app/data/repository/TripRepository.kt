@@ -102,6 +102,26 @@ class TripRepository(private val db: AppDatabase, private val media: MediaStorag
         }
     }
 
+    /**
+     * Adds a traveller (matched by name, ignoring case, or created) to the end of a trip's list, so
+     * expenses can be split with them. Returns false if they were already on the trip.
+     */
+    suspend fun addTravellerToTrip(tripId: Long, name: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty()) return false
+        return db.withTransaction {
+            val trip = trips.get(tripId) ?: return@withTransaction false
+            val current = trips.getTravellers(tripId)
+            if (current.any { it.name.equals(n, ignoreCase = true) }) return@withTransaction false
+            val tid = travellers.findByName(n)?.id ?: travellers.insert(TravellerEntity(name = n))
+            trips.insertTripTravellers(listOf(TripTravellerEntity(tripId, tid, current.size)))
+            if (trip.travellerCount < current.size + 1) {
+                trips.update(trip.copy(travellerCount = current.size + 1, updatedAt = System.currentTimeMillis()))
+            }
+            true
+        }
+    }
+
     suspend fun setArchived(id: Long, archived: Boolean) = trips.setArchived(id, archived)
 
     suspend fun setStatus(id: Long, status: TripStatus) {

@@ -12,8 +12,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.*
+import android.widget.Toast
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,7 +58,9 @@ import com.travelogue.app.ui.itinerary.TripItineraryTab
 import com.travelogue.app.ui.navigation.Nav
 import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.places.TripPlacesTab
+import com.travelogue.app.data.sync.TripMember
 import com.travelogue.app.ui.trips.PhotoTag
+import com.travelogue.app.ui.trips.members.MemberAvatars
 import com.travelogue.app.ui.trips.phaseLabel
 import kotlinx.coroutines.launch
 import com.travelogue.app.domain.coverFrame
@@ -73,6 +82,7 @@ fun TripDetailScreen(nav: Nav, tripId: Long, initialTab: Int) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailState, trip: TripEntity, initialTab: Int) {
     val c = Travel.colors
@@ -115,56 +125,102 @@ private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailSt
     val openTab: (Int) -> Unit = { i -> scope.launch { pager.animateScrollToPage(i) } }
 
     var confirmDelete by remember { mutableStateOf(false) }
+    val joined by vm.joined.collectAsStateWithLifecycle()
     var statusSheet by remember { mutableStateOf(false) }
     val export = rememberTripExporter()
 
     StatusBarIcons(lightIcons = fraction > 0.35f || c.isDark)
 
-    val menu = listOf(
-        MenuItem("Edit trip", Icons.Rounded.Edit) { nav.editTrip(trip.id) },
-        MenuItem("Change status", Icons.Rounded.Flag) { statusSheet = true },
+    // Viewers only see what doesn't change the trip.
+    val canEdit = s.canEdit
+    val menu = listOfNotNull(
+        MenuItem("Edit trip", Icons.Rounded.Edit) { nav.editTrip(trip.id) }.takeIf { canEdit },
+        MenuItem("Share trip", Icons.Rounded.GroupAdd) { nav.tripSharing(trip.id) },
+        MenuItem("Change status", Icons.Rounded.Flag) { statusSheet = true }.takeIf { canEdit },
         MenuItem(if (trip.archived) "Unarchive" else "Archive", if (trip.archived) Icons.Rounded.Unarchive else Icons.Rounded.Archive) {
             vm.setArchived(!trip.archived)
-        },
+        }.takeIf { canEdit },
         MenuItem("Export as ZIP", Icons.Rounded.IosShare) { export(trip.id, trip.name) },
-        MenuItem("Delete trip", Icons.Rounded.DeleteOutline, destructive = true) { confirmDelete = true },
+        if (joined) {
+            MenuItem("Leave trip", Icons.AutoMirrored.Rounded.Logout, destructive = true) { confirmDelete = true }
+        } else {
+            MenuItem("Delete trip", Icons.Rounded.DeleteOutline, destructive = true) { confirmDelete = true }
+        },
     )
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.background)
-            .nestedScroll(connection),
-    ) {
-        Hero(
-            trip = trip,
-            fraction = fraction,
-            height = with(density) { headerPx.toDp() },
-            statusTop = statusTop,
-            onBack = nav::back,
-            menu = menu,
-        )
-        TabStrip(selected = pager.currentPage, onSelect = openTab)
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            key = { it },
-        ) { page ->
-            val m = Modifier.fillMaxSize()
-            when (page) {
-                TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m)
-                TripTab.ITINERARY -> TripItineraryTab(nav, trip.id, m)
-                TripTab.EXPENSES -> TripExpensesTab(nav, trip.id, m)
-                TripTab.PLACES -> TripPlacesTab(nav, trip.id, m)
-                TripTab.HOTELS -> TripHotelsTab(nav, trip.id, m)
-                TripTab.BOOKINGS -> TripBookingsTab(nav, trip.id, m)
-                TripTab.CONTACTS -> TripContactsTab(nav, trip.id, m)
-                TripTab.DIARY -> TripDiaryTab(nav, trip.id, m)
-            }
+    // Pull to refresh sits outside the header's scroll connection, so a pull first opens the header
+    // and only then (header fully open, list at the top) starts the refresh.
+    val context = LocalContext.current
+    val signedIn = s.meId != null
+    var refreshing by remember { mutableStateOf(false) }
+    val pullState = rememberPullToRefreshState()
+    val refresh: () -> Unit = {
+        refreshing = true
+        scope.launch {
+            val ok = vm.refresh()
+            refreshing = false
+            if (!ok) Toast.makeText(context, "Couldn't sync right now. Try again in a moment.", Toast.LENGTH_SHORT).show()
         }
     }
 
-    if (confirmDelete) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .pullToRefresh(isRefreshing = refreshing, state = pullState, enabled = signedIn, onRefresh = refresh),
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .nestedScroll(connection),
+        ) {
+            Hero(
+                trip = trip,
+                fraction = fraction,
+                height = with(density) { headerPx.toDp() },
+                statusTop = statusTop,
+                onBack = nav::back,
+                menu = menu,
+                members = s.members,
+                viewOnly = !canEdit,
+            )
+            TabStrip(selected = pager.currentPage, onSelect = openTab)
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                key = { it },
+            ) { page ->
+                val m = Modifier.fillMaxSize()
+                when (page) {
+                    TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m)
+                    TripTab.ITINERARY -> TripItineraryTab(nav, trip.id, m)
+                    TripTab.EXPENSES -> TripExpensesTab(nav, trip.id, m)
+                    TripTab.PLACES -> TripPlacesTab(nav, trip.id, m)
+                    TripTab.HOTELS -> TripHotelsTab(nav, trip.id, m)
+                    TripTab.BOOKINGS -> TripBookingsTab(nav, trip.id, m)
+                    TripTab.CONTACTS -> TripContactsTab(nav, trip.id, m)
+                    TripTab.DIARY -> TripDiaryTab(nav, trip.id, m)
+                }
+            }
+        }
+        PullToRefreshDefaults.Indicator(
+            state = pullState,
+            isRefreshing = refreshing,
+            containerColor = c.cardHigh,
+            color = c.accent,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = statusTop + 8.dp),
+        )
+    }
+
+    if (confirmDelete && joined) {
+        ConfirmDialog(
+            title = "Leave “${trip.name}”?",
+            message = "The trip and its photos come off this phone. It stays for everyone else on it, and the owner can invite you again.",
+            confirmLabel = "Leave",
+            onConfirm = { vm.delete(); nav.back() },
+            onDismiss = { confirmDelete = false },
+        )
+    } else if (confirmDelete) {
         ConfirmDialog(
             title = "Delete “${trip.name}”?",
             message = "This permanently removes the trip with all its expenses, stays, bookings, places, contacts, diary entries and photos from this phone. Export it first if you want a copy.",
@@ -205,6 +261,8 @@ private fun Hero(
     statusTop: androidx.compose.ui.unit.Dp,
     onBack: () -> Unit,
     menu: List<MenuItem>,
+    members: List<TripMember>,
+    viewOnly: Boolean,
 ) {
     val c = Travel.colors
     val buttonBg = lerpColor(c.card, Color.Black.copy(alpha = 0.32f), fraction)
@@ -227,10 +285,13 @@ private fun Hero(
                 .padding(horizontal = Space.gutter, vertical = Space.xl)
                 .alpha(((fraction - 0.35f) / 0.65f).coerceIn(0f, 1f)),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
                 PhotoTag(trip.status.label, dot = trip.status.color())
                 trip.phaseLabel().takeIf { !it.equals(trip.status.label, ignoreCase = true) && !(it == "Completed") }?.let { PhotoTag(it) }
                 if (trip.archived) PhotoTag("Archived")
+                if (viewOnly) PhotoTag("View only")
+                Spacer(Modifier.weight(1f))
+                if (members.size >= 2) MemberAvatars(members, size = 30.dp, ring = Color.White.copy(alpha = 0.9f))
             }
             Spacer(Modifier.height(Space.md))
             Text(trip.name, style = Travel.type.display, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -274,6 +335,10 @@ private fun Hero(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).alpha(((0.35f - fraction) / 0.35f).coerceIn(0f, 1f)),
             )
+            if (viewOnly && fraction < 0.35f) {
+                Tag("View only", Modifier.alpha(((0.35f - fraction) / 0.35f).coerceIn(0f, 1f)), color = c.inkSoft, icon = Icons.Rounded.Visibility)
+                Spacer(Modifier.width(Space.sm))
+            }
             OverflowMenu(menu, background = buttonBg, tint = buttonTint)
         }
     }

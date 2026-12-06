@@ -8,6 +8,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,12 +28,17 @@ import com.travelogue.app.core.designsystem.components.*
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
+import com.travelogue.app.data.sync.TripNotice
+import com.travelogue.app.ui.account.InvitationsCard
+import com.travelogue.app.ui.account.SignInPromptCard
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.tabContentPadding
 import com.travelogue.app.ui.holidays.HolidayHomeCard
 import com.travelogue.app.ui.navigation.Nav
 import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.navigation.TripsRoute
+import com.travelogue.app.ui.status.SyncRefreshBox
+import com.travelogue.app.ui.status.SyncStatusLine
 import com.travelogue.app.ui.trips.MemoryTile
 import com.travelogue.app.ui.trips.TripHeroCard
 import com.travelogue.app.ui.trips.TripRow
@@ -39,91 +49,106 @@ import java.time.LocalTime
 fun HomeScreen(nav: Nav) {
     val vm = appViewModel(key = "home") { HomeViewModel(this) }
     val s by vm.state.collectAsStateWithLifecycle()
+    val notices by vm.notices.collectAsStateWithLifecycle()
+    val showSignIn by vm.showSignInCard.collectAsStateWithLifecycle()
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = tabContentPadding()) {
-        item { Greeting() }
+    SyncRefreshBox(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = tabContentPadding()) {
+            item { Greeting() }
 
-        if (!s.loaded) {
-            item { LoadingState() }
-            return@LazyColumn
-        }
-
-        if (s.tripCount == 0) {
-            item { FirstRun(onCreate = nav::newTrip) }
-            item { HolidayHomeCard(nav::holidays, Modifier.padding(horizontal = Space.gutter).padding(top = Space.xl)) }
-            return@LazyColumn
-        }
-
-        item { Ledger(s, onCreate = nav::newTrip) }
-        item { HolidayHomeCard(nav::holidays, Modifier.padding(horizontal = Space.gutter).padding(top = Space.md)) }
-
-        if (s.upcoming.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    "Coming up",
-                    subtitle = if (s.upcoming.size == 1) "1 trip on the horizon" else "${s.upcoming.size} trips on the horizon",
-                    actionLabel = "All trips",
-                    onAction = { nav.tab(TripsRoute) },
-                    modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.md),
-                )
+            if (!s.loaded) {
+                item { LoadingState() }
+                return@LazyColumn
             }
-            item {
-                LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                    items(s.upcoming, key = { it.trip.id }) { t ->
-                        TripHeroCard(
-                            t,
-                            onClick = { nav.trip(t.trip.id) },
-                            modifier = Modifier.fillParentMaxWidth(if (s.upcoming.size == 1) 1f else 0.86f),
-                            height = 320.dp,
-                        )
+
+            items(notices, key = { "notice-${it.id}" }) { n ->
+                NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) }, Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
+            }
+
+            if (s.tripCount == 0) {
+                item { InvitationsCard(Modifier.padding(horizontal = Space.gutter).padding(top = Space.md, bottom = Space.md)) }
+                item { FirstRun(onCreate = nav::newTrip) }
+                item { HolidayHomeCard(nav::holidays, Modifier.padding(horizontal = Space.gutter).padding(top = Space.xl)) }
+                return@LazyColumn
+            }
+
+            item { InvitationsCard(Modifier.padding(horizontal = Space.gutter).padding(top = Space.md, bottom = Space.md)) }
+            if (showSignIn) {
+                item(key = "sign-in") {
+                    SignInPromptCard(onClose = vm::dismissSignInCard, Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
+                }
+            }
+            item { Ledger(s, onCreate = nav::newTrip) }
+            item { HolidayHomeCard(nav::holidays, Modifier.padding(horizontal = Space.gutter).padding(top = Space.md)) }
+
+            if (s.upcoming.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        "Coming up",
+                        subtitle = if (s.upcoming.size == 1) "1 trip on the horizon" else "${s.upcoming.size} trips on the horizon",
+                        actionLabel = "All trips",
+                        onAction = { nav.tab(TripsRoute) },
+                        modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.md),
+                    )
+                }
+                item {
+                    LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                        items(s.upcoming, key = { it.trip.id }) { t ->
+                            TripHeroCard(
+                                t,
+                                onClick = { nav.trip(t.trip.id) },
+                                modifier = Modifier.fillParentMaxWidth(if (s.upcoming.size == 1) 1f else 0.86f),
+                                height = 320.dp,
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        if (s.recent.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    "Recent journeys",
-                    actionLabel = "See all",
-                    onAction = { nav.tab(TripsRoute) },
-                    modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.sm),
-                )
-            }
-            item {
-                SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm)) {
-                    s.recent.forEachIndexed { i, t ->
-                        if (i > 0) Hairline()
-                        TripRow(t, onClick = { nav.trip(t.trip.id) })
+            if (s.recent.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        "Recent journeys",
+                        actionLabel = "See all",
+                        onAction = { nav.tab(TripsRoute) },
+                        modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.sm),
+                    )
+                }
+                item {
+                    SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.sm)) {
+                        s.recent.forEachIndexed { i, t ->
+                            if (i > 0) Hairline()
+                            TripRow(t, onClick = { nav.trip(t.trip.id) })
+                        }
                     }
                 }
             }
-        }
 
-        if (s.recentPhotos.isNotEmpty()) {
-            item {
-                SectionHeader(
-                    "Recently added memories",
-                    modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.md),
-                )
-                LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    items(s.recentPhotos, key = { it.id }) { p -> MemoryTile(p, onClick = { nav.photo(0, p.id) }) }
+            if (s.recentPhotos.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        "Recently added memories",
+                        modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl, bottom = Space.md),
+                    )
+                    LazyRow(contentPadding = PaddingValues(horizontal = Space.gutter), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        items(s.recentPhotos, key = { it.id }) { p -> MemoryTile(p, onClick = { nav.photo(0, p.id) }) }
+                    }
                 }
-            }
-        } else if (s.upcoming.isNotEmpty() || s.recent.isNotEmpty()) {
-            item {
-                val t = (s.upcoming + s.recent).first().trip
-                SectionHeader(
-                    "Memories",
-                    modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl),
-                )
-                EmptyState(
-                    Icons.Rounded.CalendarMonth,
-                    "No memories yet",
-                    "Write a diary entry or add photos to ${t.name} and they will appear here.",
-                    actionLabel = "Open diary",
-                    onAction = { nav.trip(t.id, TripTab.DIARY) },
-                )
+            } else if (s.upcoming.isNotEmpty() || s.recent.isNotEmpty()) {
+                item {
+                    val t = (s.upcoming + s.recent).first().trip
+                    SectionHeader(
+                        "Memories",
+                        modifier = Modifier.padding(horizontal = Space.gutter).padding(top = Space.xxxl),
+                    )
+                    EmptyState(
+                        Icons.Rounded.CalendarMonth,
+                        "No memories yet",
+                        "Write a diary entry or add photos to ${t.name} and they will appear here.",
+                        actionLabel = "Open diary",
+                        onAction = { nav.trip(t.id, TripTab.DIARY) },
+                    )
+                }
             }
         }
     }
@@ -142,8 +167,27 @@ private fun Greeting() {
         "every journey, kept beautifully.",
         style = Travel.type.body,
         color = Travel.colors.inkSoft,
-        modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.xxl),
+        modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.sm),
     )
+    // Only shows when sync needs attention (offline, failed, waiting, downloading).
+    SyncStatusLine(Modifier.padding(horizontal = Space.gutter).padding(top = Space.xs), quietWhenOk = true)
+    Spacer(Modifier.height(Space.lg))
+}
+
+/** A shared trip that left this phone: removed from it, or deleted by its owner. */
+@Composable
+private fun NoticeCard(notice: TripNotice, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+    val tint = if (notice.reason == TripNotice.DELETED) Travel.colors.danger else Travel.colors.gold
+    SurfaceCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Space.lg, top = Space.md, bottom = Space.md, end = Space.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(if (notice.reason == TripNotice.DELETED) Icons.Rounded.DeleteOutline else Icons.Rounded.PersonOff, tint, size = 38.dp, iconSize = 19.dp)
+            Spacer(Modifier.width(Space.md))
+            Text(notice.message, style = Travel.type.body, color = Travel.colors.inkSoft, modifier = Modifier.weight(1f))
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = Travel.colors.inkFaint, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
 }
 
 /**
@@ -189,7 +233,7 @@ private fun FirstRun(onCreate: () -> Unit) {
         }
         Spacer(Modifier.height(Space.xl))
         Text(
-            "Keep every trip in one place: plans and bookings, what you spent and who paid, where you stayed, and the moments you want to remember. Everything stays on this phone.",
+            "Keep every trip in one place: plans and bookings, what you spent and who paid, where you stayed, and the moments you want to remember. Everything is saved on this phone, and syncs to your account if you sign in.",
             style = Travel.type.bodyLarge,
             color = Travel.colors.inkSoft,
         )

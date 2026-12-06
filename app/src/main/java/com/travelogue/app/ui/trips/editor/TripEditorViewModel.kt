@@ -200,6 +200,9 @@ class TripEditorViewModel(
         framingCover = false
     }
 
+    /** A trip needs both dates before it can be saved; the screen explains this next to the button. */
+    val datesMissing: Boolean get() = startDate == null || endDate == null
+
     private fun validate(): Boolean {
         val count = travellerCount.trim().toIntOrNull()
         val budgetValue = budget.toAmountOrNull()
@@ -228,7 +231,11 @@ class TripEditorViewModel(
         if (saving) return
         // A name still in the box counts: commit it first so validation and the count see it.
         if (travellerNames.withDraft(travellerDraft) != travellerNames) setTravellers(travellerNames.withDraft(travellerDraft))
-        if (!validate()) { onError("Please fix the highlighted fields"); return }
+        if (!validate()) {
+            val onlyDates = errors.copy(startDate = null, endDate = null).any.not() && datesMissing
+            onError(if (onlyDates) DATES_HINT else "Please fix the highlighted fields")
+            return
+        }
         saving = true
         viewModelScope.launch {
             try {
@@ -262,5 +269,9 @@ class TripEditorViewModel(
                 onError(e.message ?: "Couldn't save the trip")
             }
         }
+    }
+
+    companion object {
+        const val DATES_HINT = "Pick the trip dates to create it"
     }
 }

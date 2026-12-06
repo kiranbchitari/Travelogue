@@ -31,7 +31,11 @@ import com.travelogue.app.data.db.entity.HotelEntity
 import com.travelogue.app.data.db.entity.PhotoOwner
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
+import com.travelogue.app.ui.common.AddedByLabel
+import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.common.rememberAddedBy
+import com.travelogue.app.ui.common.rememberCanEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -58,6 +62,8 @@ class HotelsViewModel(journal: JournalRepository, photos: PhotoRepository, tripI
 fun TripHotelsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
     val vm = appViewModel(key = "hotels-$tripId") { HotelsViewModel(journal, photos, tripId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val addedBy = rememberAddedBy(SharedTables.HOTELS, tripId)
+    val canEdit = rememberCanEdit(tripId)
     val bottomPad = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp
 
     Box(modifier.fillMaxSize()) {
@@ -71,25 +77,27 @@ fun TripHotelsTab(nav: Nav, tripId: Long, modifier: Modifier = Modifier) {
                 state.hotels.isEmpty() -> item {
                     EmptyState(
                         Icons.Rounded.Hotel,
-                        "Where are you staying?",
-                        "Keep every stay in one place: bookings, photos and your honest review.",
-                        actionLabel = "Add a stay",
-                        onAction = { nav.hotelEditor(tripId) },
+                        if (canEdit) "Where are you staying?" else "Nothing here yet",
+                        if (canEdit) "Keep every stay in one place: bookings, photos and your honest review." else "Stays added to this trip will show up here.",
+                        actionLabel = if (canEdit) "Add a stay" else null,
+                        onAction = if (canEdit) ({ nav.hotelEditor(tripId) }) else null,
                     )
                 }
                 else -> {
                     item { StaysSummary(state.hotels.map { it.hotel }) }
-                    items(state.hotels, key = { it.hotel.id }) { m -> HotelCard(m) { nav.hotel(m.hotel.id) } }
+                    items(state.hotels, key = { it.hotel.id }) { m -> HotelCard(m, addedBy[m.hotel.id.toString()]) { nav.hotel(m.hotel.id) } }
                 }
             }
         }
-        AccentFab(
-            Icons.Rounded.Add,
-            { nav.hotelEditor(tripId) },
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
-            contentDescription = "Add stay",
-            label = "Stay",
-        )
+        if (canEdit) {
+            AccentFab(
+                Icons.Rounded.Add,
+                { nav.hotelEditor(tripId) },
+                Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(Space.gutter),
+                contentDescription = "Add stay",
+                label = "Stay",
+            )
+        }
     }
 }
 
@@ -119,7 +127,7 @@ private fun StaysSummary(hotels: List<HotelEntity>) {
 }
 
 @Composable
-private fun HotelCard(model: HotelCardModel, onClick: () -> Unit) {
+private fun HotelCard(model: HotelCardModel, addedBy: String?, onClick: () -> Unit) {
     val h = model.hotel
     val c = Travel.colors
     SurfaceCard(onClick = onClick, contentPadding = PaddingValues(0.dp)) {
@@ -167,6 +175,10 @@ private fun HotelCard(model: HotelCardModel, onClick: () -> Unit) {
                         }
                         Text(sub, style = Travel.type.bodySmall, color = c.inkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                }
+                if (addedBy != null) {
+                    Spacer(Modifier.height(4.dp))
+                    AddedByLabel(addedBy)
                 }
             }
             if (h.totalPrice > 0) {

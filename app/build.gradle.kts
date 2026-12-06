@@ -30,6 +30,12 @@ android {
         versionName = "1.1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
+        // Supabase backend (see supabase/). The URL, publishable key and Google web client id are public:
+        // they ship inside the app, and Row Level Security is what protects the data.
+        buildConfigField("String", "SUPABASE_URL", "\"${providers.gradleProperty("supabase.url").get()}\"")
+        buildConfigField("String", "SUPABASE_KEY", "\"${providers.gradleProperty("supabase.publishableKey").get()}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("google.webClientId").get()}\"")
+
         if (s24Build) {
             minSdk = 34 // S24 Ultra shipped with Android 14; lets R8 drop old-API compat paths
             ndk { abiFilters += "arm64-v8a" }
@@ -122,6 +128,19 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.play.services.auth)
+
+    implementation(platform(libs.supabase.bom))
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.storage)
+    implementation(libs.supabase.realtime)
+    implementation(libs.ktor.client.okhttp)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+    implementation(libs.androidx.work.runtime)
+    // QR codes for trip invite links.
+    implementation(libs.zxing.core)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
