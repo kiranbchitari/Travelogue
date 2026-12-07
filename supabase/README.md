@@ -2,7 +2,7 @@
 
 Travelogue has no server of its own. Supabase provides sign-in, the database, photo storage and
 live updates, and Row Level Security decides who may read or change what. The app talks to
-Supabase directly.
+Supabase directly, and so does the web app in `web/` (same tables, same rules; see `web/README.md`).
 
 | Piece | What it does |
 |---|---|

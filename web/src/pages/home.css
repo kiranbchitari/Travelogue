@@ -1,0 +1,122 @@
+/* Home, Trips and Notifications (the phone's Home and Trips tabs, and its Notifications screen). */
+
+/* ----- Shared tags on covers ----- */
+.home-tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92); color: #1c2a22; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap;
+}
+.home-tag-new { background: #fff; color: #c5603c; }
+.home-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.home-spot-over { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em; opacity: 0.85; }
+
+/* ----- Home ----- */
+.home { max-width: 980px; }
+.home-greeting { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+.home-line { font-family: var(--serif); font-size: 1.2rem; color: var(--text-2); margin-top: 6px; }
+.home-bell { position: relative; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--text); flex: none; }
+.home-bell:hover { text-decoration: none; border-color: var(--text-3); }
+.home-bell .badge { position: absolute; top: -4px; right: -6px; margin: 0; }
+
+.home-invites { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.home-invite { flex-direction: row; align-items: center; gap: 16px; flex-wrap: wrap; }
+.home-invite h3 { margin: 2px 0; }
+
+.home-mode { margin-bottom: 18px; background: linear-gradient(135deg, var(--accent-soft), var(--card)); }
+.home-mode-label { color: var(--accent); }
+.home-mode .row { margin-top: 6px; }
+
+.home-first { text-align: center; padding: 60px 24px; border-radius: 24px; background: radial-gradient(60% 70% at 30% 20%, rgba(240, 150, 100, 0.22), transparent), radial-gradient(50% 60% at 80% 90%, rgba(120, 170, 130, 0.22), transparent), var(--card); border: 1px solid var(--line-soft); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.home-first-art { font-size: 3.4rem; }
+.home-first h2 { font-size: 1.9rem; }
+.home-first .btn { margin-top: 8px; }
+
+.home-spot {
+  position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 420px;
+  border-radius: 26px; overflow: hidden; color: #fff; padding: 20px 22px 24px; box-shadow: var(--shadow);
+}
+.home-spot-link { position: absolute; inset: 0; z-index: 0; }
+.home-spot-top, .home-spot-bottom { position: relative; z-index: 1; pointer-events: none; }
+.home-spot-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.home-spot-bottom { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.home-spot-name { font-size: 2.6rem; line-height: 1.05; }
+.home-spot-meta { opacity: 0.9; }
+.home-spot-step { pointer-events: auto; margin-top: 12px; background: rgba(255, 255, 255, 0.95); color: #1c2a22; border-color: transparent; }
+.home-spot-step:hover { background: #fff; color: #1c2a22; }
+
+.home-section { margin: 30px 0; }
+.home-section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.home-memory {
+  width: 100%; aspect-ratio: 1.25; max-height: 520px; border: 0; padding: 0; border-radius: 22px; cursor: zoom-in;
+  background: var(--chip) center / cover; position: relative; display: flex; align-items: flex-end; text-align: left; overflow: hidden;
+}
+.home-memory-text { width: 100%; padding: 50px 20px 18px; display: flex; flex-direction: column; gap: 2px; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); }
+.home-memory-text strong { font-family: var(--serif); font-size: 1.35rem; font-weight: 600; }
+.home-memory-text span { font-size: 0.88rem; opacity: 0.9; }
+.home-strip { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
+.home-strip-item { flex: none; width: 96px; height: 96px; border: 0; padding: 0; border-radius: 14px; background: var(--chip) center / cover; cursor: zoom-in; }
+
+.home-hint { flex-direction: row; align-items: center; gap: 14px; margin: 24px 0; color: var(--text); border-style: dashed; }
+.home-hint:hover { text-decoration: none; border-color: var(--accent); }
+.home-hint > span:last-child { display: flex; flex-direction: column; }
+.home-hint-icon { font-size: 1.8rem; }
+
+.home-journeys { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.home-journey { position: relative; flex: none; width: 210px; height: 250px; border-radius: 18px; color: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: flex-end; }
+.home-journey:hover { text-decoration: none; filter: brightness(1.05); }
+.home-journey .home-tag { position: absolute; top: 10px; left: 10px; }
+.home-journey-text { display: flex; flex-direction: column; gap: 2px; }
+.home-journey-label { font-size: 0.75rem; font-weight: 600; opacity: 0.9; }
+.home-journey strong { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; line-height: 1.2; }
+
+.home-dream h2 { margin-bottom: 12px; }
+.home-dream-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.home-dream-card { flex-direction: row; align-items: center; gap: 14px; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
+.home-dream-card:hover { text-decoration: none; border-color: var(--accent); }
+.home-dream-card > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.home-dream-icon { width: 46px; height: 46px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+
+/* ----- Trips ----- */
+.trips-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; }
+.trips-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text-3); margin-bottom: 10px; max-width: 520px; }
+.trips-search input { border: 0; background: transparent; padding: 10px 2px; }
+.trips-search input:focus { outline: none; }
+.trips-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-top: 8px; }
+.trips-card { position: relative; min-height: 280px; border-radius: 22px; color: #fff; padding: 16px 18px 18px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow); transition: transform 0.15s; }
+.trips-card:hover { text-decoration: none; transform: translateY(-2px); }
+.trips-card-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.trips-card-bottom { display: flex; flex-direction: column; gap: 4px; }
+.trips-card-name { font-size: 1.6rem; line-height: 1.1; }
+.trips-card-meta { font-size: 0.88rem; opacity: 0.92; }
+.trips-budget { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.trips-budget-bar { height: 5px; background: rgba(255, 255, 255, 0.28); border-radius: 999px; overflow: hidden; }
+.trips-budget-bar span { display: block; height: 100%; background: #fff; border-radius: 999px; }
+.trips-budget-bar span.live { background: #9fe0b8; }
+.trips-budget-bar span.over { background: #ff9f86; }
+.trips-budget .small { opacity: 0.85; }
+
+/* ----- Notifications ----- */
+.notif-list { display: flex; flex-direction: column; gap: 6px; }
+.notif-line {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: inherit; color: var(--text);
+  padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--card); cursor: pointer;
+}
+.notif-line:hover { border-color: var(--line); }
+.notif-line .grow { display: flex; flex-direction: column; }
+.notif-line.new { background: color-mix(in srgb, #e0a33a 8%, var(--card)); }
+.notif-dot { width: 10px; height: 10px; border-radius: 50%; background: #e0a33a; flex: none; }
+
+@media (max-width: 640px) {
+  .home-greeting { margin-bottom: 16px; }
+  .home-bell { display: none; } /* the phone top bar has the bell */
+  .home-line { font-size: 1.05rem; }
+  .home-spot { min-height: 360px; border-radius: 20px; padding: 16px; }
+  .home-spot-name { font-size: 2rem; }
+  .home-memory { border-radius: 18px; }
+  .home-strip-item { width: 78px; height: 78px; }
+  .home-journey { width: 160px; height: 200px; }
+  .home-invite { flex-direction: column; align-items: stretch; }
+  .home-invite .row .btn { flex: 1; }
+  .trips-head .btn { padding: 8px 14px; }
+  .trips-card { min-height: 240px; border-radius: 18px; }
+  .trips-card-name { font-size: 1.35rem; }
+}

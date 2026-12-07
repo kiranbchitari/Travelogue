@@ -16,3 +16,6 @@
 keystore.properties
 *.jks
 *.keystore
+
+# Vercel CLI link (deploys run from the repo root)
+.vercel/

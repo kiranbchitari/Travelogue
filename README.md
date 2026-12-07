@@ -4,6 +4,9 @@ A personal, offline-first Android travel diary and expense manager. Everything i
 stays on the phone: there's no account, no cloud, no ads, no AI and no network calls. Each trip can be
 exported to a ZIP and restored.
 
+A web version for laptops lives in [`web/`](web/README.md). It signs in with the same Google account
+and syncs through the same Supabase project, and deploys to Vercel as a static site.
+
 ## Build & run
 
 Requirements: Android Studio (2026.1+) or JDK 17+, plus the Android SDK with platform 37.

@@ -1,0 +1,9 @@
+# Vercel deploys only the web app (Project Settings → Root Directory: web).
+# Everything else in the repo — the Android app, signing files, docs — stays off Vercel.
+/*
+!/web
+/web/node_modules
+/web/dist
+/web/.vercel
+/web/.env*
+!/web/.env.example
