@@ -25,6 +25,8 @@ data class TripMember(
     val email: String? = null,
     @SerialName("full_name") val fullName: String? = null,
     @SerialName("avatar_url") val avatarUrl: String? = null,
+    /** Shown to people on the same trip; empty when they haven't added one. */
+    val phone: String? = null,
 ) {
     val isOwner get() = role == ROLE_OWNER
     val canEdit get() = role != ROLE_VIEWER

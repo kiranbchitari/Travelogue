@@ -5,7 +5,9 @@ import android.app.Application
 import android.os.Bundle
 import com.travelogue.app.data.sync.SyncWorker
 import com.travelogue.app.di.AppContainer
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class TravelogueApp : Application() {
@@ -48,6 +50,12 @@ class TravelogueApp : Application() {
                 if (before != null && !inForeground && container.settings.current().notifyTripChanges) {
                     list.filter { it.id !in before }.forEach(container.notifier::notifyNotice)
                 }
+            }
+        }
+        // The signed-in user's own profile (name, phone, photo), loaded once per sign-in.
+        container.appScope.launch {
+            container.accounts.account.map { it?.id }.distinctUntilChanged().collect { id ->
+                if (id != null) runCatching { container.profiles.refresh() }
             }
         }
         container.appScope.launch {

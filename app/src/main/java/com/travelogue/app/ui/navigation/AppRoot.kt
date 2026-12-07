@@ -51,6 +51,8 @@ import com.travelogue.app.core.designsystem.theme.Shapes
 import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.ui.sharing.JoinTripScreen
+import com.travelogue.app.ui.account.ProfileScreen
+import com.travelogue.app.ui.account.SignInScreen
 import com.travelogue.app.ui.sharing.TripSharingScreen
 import com.travelogue.app.ui.common.appContainer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -150,6 +152,8 @@ fun AppRoot() {
             composable<TripGalleryRoute> { TripGalleryScreen(nav, it.toRoute<TripGalleryRoute>().tripId) }
             composable<TripSharingRoute> { TripSharingScreen(nav, it.toRoute<TripSharingRoute>().tripId) }
             composable<JoinTripRoute> { JoinTripScreen(nav, it.toRoute<JoinTripRoute>().code) }
+            composable<SignInRoute> { SignInScreen(nav) }
+            composable<ProfileRoute> { ProfileScreen(nav, it.toRoute<ProfileRoute>().setup) }
 
             composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId) }
             composable<ActivityEditorRoute> { val r = it.toRoute<ActivityEditorRoute>(); ActivityEditorScreen(nav, r.tripId, r.activityId, r.dayId) }

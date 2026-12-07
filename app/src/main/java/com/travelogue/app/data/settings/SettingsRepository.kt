@@ -39,6 +39,8 @@ data class AppSettings(
     val notifyTripChanges: Boolean = true,
     /** The "Sign in to back up and share" card on Home was closed. */
     val signInCardDismissed: Boolean = false,
+    /** The profile step after the first sign-in was shown (filled in or skipped). */
+    val profileSetupShown: Boolean = false,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -60,6 +62,7 @@ class SettingsRepository(private val context: Context) {
         val wifiOnlyPhotos = booleanPreferencesKey("wifi_only_photos")
         val notifyTripChanges = booleanPreferencesKey("notify_trip_changes")
         val signInCardDismissed = booleanPreferencesKey("sign_in_card_dismissed")
+        val profileSetupShown = booleanPreferencesKey("profile_setup_shown")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -72,6 +75,7 @@ class SettingsRepository(private val context: Context) {
             wifiOnlyPhotos = p[Keys.wifiOnlyPhotos] ?: false,
             notifyTripChanges = p[Keys.notifyTripChanges] ?: true,
             signInCardDismissed = p[Keys.signInCardDismissed] ?: false,
+            profileSetupShown = p[Keys.profileSetupShown] ?: false,
         )
     }
 
@@ -107,6 +111,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWifiOnlyPhotos(v: Boolean) { context.dataStore.edit { it[Keys.wifiOnlyPhotos] = v } }
     suspend fun setNotifyTripChanges(v: Boolean) { context.dataStore.edit { it[Keys.notifyTripChanges] = v } }
     suspend fun setSignInCardDismissed(v: Boolean) { context.dataStore.edit { it[Keys.signInCardDismissed] = v } }
+    suspend fun setProfileSetupShown(v: Boolean) { context.dataStore.edit { it[Keys.profileSetupShown] = v } }
     /** Ids of travellers that loading the sample trips created (as opposed to ones that already existed). */
     suspend fun demoTravellerIds(): List<Long> =
         context.dataStore.data.first()[Keys.demoTravellers].orEmpty().split(',').mapNotNull { it.toLongOrNull() }

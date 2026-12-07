@@ -19,10 +19,11 @@ that processes data on the app's behalf, which isn't sharing either.
 
 | Category | Data type | Why |
 |---|---|---|
-| Personal info | Name | Shown to people on shared trips |
+| Personal info | Name | Shown to people on shared trips (Google's, or one the user types) |
+| Personal info | Phone number | Optional, typed on the Profile screen; shown to people on shared trips |
 | Personal info | Email address | Sign-in, and inviting people by email |
 | Personal info | User IDs | Account id for sync |
-| Photos and videos | Photos | Trip photos sync and are shared with trip members |
+| Photos and videos | Photos | Trip photos sync and are shared with trip members; optional profile photo |
 | Files and docs | Files and docs | Trip documents (tickets, bookings) sync |
 | Financial info | Other financial info | Trip expenses and who paid |
 | App activity | Other user-generated content | Trips, plans, places, diary entries, notes |

@@ -74,15 +74,24 @@ fun MemberAvatars(
 /** One person's circle: their photo when it has loaded, their initials until then (or if it fails). */
 @Composable
 fun MemberAvatar(member: TripMember, modifier: Modifier = Modifier, size: Dp = 36.dp, ring: Color? = null) {
-    val tint = Travel.colors.chart[abs(member.userId.hashCode()) % Travel.colors.chart.size]
+    PersonAvatar(member.initials, member.avatarUrl, member.userId, modifier, size, ring)
+}
+
+/**
+ * A person's circle from their initials, photo address and a stable [seed] for the colour (their user
+ * id). Used for trip members and for the signed-in user's own profile.
+ */
+@Composable
+fun PersonAvatar(initials: String, photoUrl: String?, seed: String, modifier: Modifier = Modifier, size: Dp = 36.dp, ring: Color? = null) {
+    val tint = Travel.colors.chart[abs(seed.hashCode()) % Travel.colors.chart.size]
     val solid = tint.copy(alpha = 0.18f).compositeOver(Travel.colors.card)
-    val photo = rememberAvatarFile(member.avatarUrl)
+    val photo = rememberAvatarFile(photoUrl)
     Box(
         modifier.size(size).clip(CircleShape).background(solid)
             .then(if (ring != null) Modifier.border(1.5.dp, ring, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(member.initials, style = Travel.type.label.copy(fontSize = (size.value * 0.38f).sp), color = tint, maxLines = 1)
+        Text(initials, style = Travel.type.label.copy(fontSize = (size.value * 0.38f).sp), color = tint, maxLines = 1)
         if (photo != null) {
             AsyncImage(
                 model = photo,

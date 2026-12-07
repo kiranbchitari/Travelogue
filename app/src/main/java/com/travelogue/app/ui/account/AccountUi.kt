@@ -36,6 +36,7 @@ import com.travelogue.app.data.sync.SignInCancelled
 import com.travelogue.app.data.sync.SyncStatus
 import com.travelogue.app.di.AppContainer
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.trips.members.PersonAvatar
 import com.travelogue.app.ui.status.SyncSummary
 import com.travelogue.app.ui.status.icon
 import com.travelogue.app.ui.status.syncSummary
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 
 class AccountViewModel(private val c: AppContainer) : ViewModel() {
     val account: StateFlow<Account?> = c.accounts.account
+    val profile = c.profiles.profile
     val status: StateFlow<SyncStatus> = c.sync.status
 
     private val _busy = MutableStateFlow<String?>(null)
@@ -81,18 +83,28 @@ class AccountViewModel(private val c: AppContainer) : ViewModel() {
 
     fun deleteAccount() = viewModelScope.launch {
         _busy.value = "Deleting your account…"
-        runCatching { c.sharing.deleteAccount() }
+        runCatching {
+            c.profiles.deletePhotos()
+            c.sharing.deleteAccount()
+        }
             .onSuccess { _message.tryEmit("Account deleted. Your trips are still on this phone.") }
             .onFailure { _message.tryEmit("Couldn't delete the account: ${it.message}") }
         _busy.value = null
     }
 }
 
-/** Settings card: sign in with Google, or who is signed in, how sync is doing, and account actions. */
+/**
+ * Who is signed in, how sync is doing, and account actions; or a way to sign in.
+ *
+ * @param onSignIn opens the sign-in screen (Settings). Without it the Google button signs in right
+ *   here (the Share and Join screens, where the reason is already on screen).
+ * @param onOpenProfile opens the profile screen from the name row.
+ */
 @Composable
-fun AccountSettingsCard(modifier: Modifier = Modifier) {
+fun AccountSettingsCard(modifier: Modifier = Modifier, onSignIn: (() -> Unit)? = null, onOpenProfile: (() -> Unit)? = null) {
     val vm = appViewModel { AccountViewModel(this) }
     val account by vm.account.collectAsStateWithLifecycle()
+    val profile by vm.profile.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val now by vm.now.collectAsStateWithLifecycle()
@@ -116,20 +128,33 @@ fun AccountSettingsCard(modifier: Modifier = Modifier) {
                 }
             }
             Spacer(Modifier.height(Space.lg))
-            PrimaryButton(
-                "Continue with Google",
-                onClick = { context.findActivity()?.let(vm::signIn) },
-                modifier = Modifier.fillMaxWidth(),
-                icon = Icons.Rounded.AccountCircle,
-                loading = busy != null,
-            )
+            if (onSignIn != null) {
+                PrimaryButton("Sign in", onClick = onSignIn, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountCircle)
+            } else {
+                GoogleSignInButton(
+                    onClick = { context.findActivity()?.let(vm::signIn) },
+                    modifier = Modifier.fillMaxWidth(),
+                    loading = busy != null,
+                )
+            }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                InitialAvatar(a.name, size = 44.dp)
+            val p = profile
+            Row(
+                Modifier.fillMaxWidth().clip(Shapes.md)
+                    .then(if (onOpenProfile != null) Modifier.clickable(onClick = onOpenProfile) else Modifier),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PersonAvatar(p?.initials ?: "?", p?.photo ?: a.avatarUrl, a.id, size = 48.dp)
                 Spacer(Modifier.width(Space.md))
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = Travel.type.titleSmall, color = Travel.colors.ink)
+                    Text(p?.name ?: a.name, style = Travel.type.titleSmall, color = Travel.colors.ink)
                     Text(a.email, style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+                    if (onOpenProfile != null && p != null && p.phone.isBlank() && !p.hasCustomPhoto && p.displayName.isBlank()) {
+                        Text("Add a photo and phone number", style = Travel.type.bodySmall, color = Travel.colors.accent)
+                    }
+                }
+                if (onOpenProfile != null) {
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = "Edit profile", tint = Travel.colors.inkFaint)
                 }
             }
             Spacer(Modifier.height(Space.md))
@@ -170,16 +195,11 @@ fun AccountSettingsCard(modifier: Modifier = Modifier) {
 }
 
 /**
- * Home card for people with trips who haven't signed in: back up and share. Signs in the same way as
- * the Settings card. [onClose] hides it for good.
+ * Home card for people with trips who haven't signed in: back up and share. [onSignIn] opens the
+ * sign-in screen; [onClose] hides the card for good.
  */
 @Composable
-fun SignInPromptCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val vm = appViewModel(key = "sign-in-prompt") { AccountViewModel(this) }
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { vm.message.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
-
+fun SignInPromptCard(onClose: () -> Unit, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
     SurfaceCard(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Top) {
             IconBadge(Icons.Rounded.CloudSync, Travel.colors.accent, size = 44.dp, iconSize = 22.dp)
@@ -198,13 +218,7 @@ fun SignInPromptCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(Space.lg))
-        PrimaryButton(
-            "Continue with Google",
-            onClick = { context.findActivity()?.let(vm::signIn) },
-            modifier = Modifier.fillMaxWidth(),
-            icon = Icons.Rounded.AccountCircle,
-            loading = busy != null,
-        )
+        PrimaryButton("Sign in", onClick = onSignIn, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountCircle)
     }
 }
 

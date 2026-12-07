@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +44,7 @@ import com.travelogue.app.data.sync.ActivityEntry
 import com.travelogue.app.data.sync.TripMember
 import com.travelogue.app.data.sync.describeActivity
 import com.travelogue.app.ui.trips.members.MemberAvatar
+import com.travelogue.app.ui.trips.members.MemberContactDialog
 import com.travelogue.app.ui.trips.members.nameFor
 import com.travelogue.app.ui.trips.members.roleLabel
 import com.travelogue.app.ui.trips.phaseLabel
@@ -318,10 +320,15 @@ private fun TravellersSection(trip: TripEntity, s: TripDetailState, onManage: ()
 /** The people the trip is shared with: "You · Owner", "Priya · Can view". */
 @Composable
 private fun MembersCard(s: TripDetailState, modifier: Modifier) {
+    var details by remember { mutableStateOf<TripMember?>(null) }
     SurfaceCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
         s.members.forEachIndexed { i, m ->
             if (i > 0) Hairline()
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val isMe = m.userId == s.meId
+            Row(
+                Modifier.fillMaxWidth().clickable(enabled = !isMe) { details = m }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 MemberAvatar(m, size = 36.dp)
                 Spacer(Modifier.width(Space.md))
                 Text(
@@ -330,9 +337,14 @@ private fun MembersCard(s: TripDetailState, modifier: Modifier) {
                 )
                 Spacer(Modifier.width(Space.sm))
                 Text(m.roleLabel(), style = Travel.type.bodySmall, color = if (m.isOwner) Travel.colors.accent else Travel.colors.inkFaint)
+                if (!isMe && !m.phone.isNullOrBlank()) {
+                    Spacer(Modifier.width(Space.sm))
+                    Icon(Icons.Rounded.Call, contentDescription = "Has a phone number", tint = Travel.colors.inkFaint, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
+    details?.let { MemberContactDialog(it) { details = null } }
 }
 
 /** "Priya added 3 photos · 2 hours ago", newest first, with a dot on what's new since the last visit. */

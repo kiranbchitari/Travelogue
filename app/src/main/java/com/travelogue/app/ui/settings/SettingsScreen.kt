@@ -89,7 +89,7 @@ fun SettingsScreen(nav: Nav) {
         item {
             Column(Modifier.padding(horizontal = Space.gutter)) {
                 Overline("Account & sync", Modifier.padding(start = 4.dp, bottom = Space.sm))
-                AccountSettingsCard()
+                AccountSettingsCard(onSignIn = nav::signIn, onOpenProfile = nav::profile)
             }
         }
 

@@ -31,6 +31,7 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.sync.TripNotice
 import com.travelogue.app.ui.account.InvitationsCard
 import com.travelogue.app.ui.account.SignInPromptCard
+import com.travelogue.app.ui.common.appContainer
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.tabContentPadding
 import com.travelogue.app.ui.holidays.HolidayHomeCard
@@ -75,7 +76,7 @@ fun HomeScreen(nav: Nav) {
             item { InvitationsCard(Modifier.padding(horizontal = Space.gutter).padding(top = Space.md, bottom = Space.md)) }
             if (showSignIn) {
                 item(key = "sign-in") {
-                    SignInPromptCard(onClose = vm::dismissSignInCard, Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
+                    SignInPromptCard(onClose = vm::dismissSignInCard, onSignIn = nav::signIn, modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
                 }
             }
             item { Ledger(s, onCreate = nav::newTrip) }
@@ -157,11 +158,14 @@ fun HomeScreen(nav: Nav) {
 @Composable
 private fun Greeting() {
     val hour = LocalTime.now().hour
-    val greeting = when (hour) {
-        in 5..11 -> "Good morning."
-        in 12..16 -> "Good afternoon."
-        else -> "Good evening."
+    val profile by appContainer().profiles.profile.collectAsStateWithLifecycle()
+    val first = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 14 }
+    val part = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        else -> "Good evening"
     }
+    val greeting = if (first != null) "$part, $first." else "$part."
     LargeHeader(overline = Fmt.weekday(LocalDate.now()), title = greeting, modifier = Modifier.padding(bottom = Space.xs))
     Text(
         "every journey, kept beautifully.",

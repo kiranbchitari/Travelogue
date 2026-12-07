@@ -21,7 +21,8 @@ Supabase directly.
 
 ## Applying the schema
 
-Run the files in `migrations/` in order (`0001_travelogue.sql`, then `0002_collaboration_ux.sql`).
+Run the files in `migrations/` in order (`0001_travelogue.sql`, `0002_collaboration_ux.sql`, then
+`0003_profiles.sql`).
 Each can be run more than once. Paste them into the Supabase SQL editor and run them, or use the CLI:
 
 ```bash
@@ -67,6 +68,19 @@ removed or the owner deleted it. After each sync the phone records what other pe
 joined or left) in a per-trip activity list with "new" badges, kept in `sync_state`. Notifications
 about that, and about new email invitations, are made on the phone after a sync (also from an hourly
 WorkManager job); there is no push service, so they can arrive up to an hour late.
+
+## Profiles
+
+`profiles` keeps what Google sends (`full_name`, `avatar_url`, updated on every sign-in) apart from what
+the person chooses on the Profile screen (`display_name`, `phone`, `photo_url`), so signing in again never
+overwrites their choices. People may update only those three columns of their own row (column grants
+plus the "update self" policy). `shown_name()` and `shown_photo()` pick the chosen value, else Google's,
+and every lookup the app uses (`my_trip_people()`, `trip_people()`, invites) goes through them.
+`my_trip_people()` also returns `phone`, so people on a trip can call each other.
+
+Profile photos are 512 px WebP squares in the public `avatars` bucket at `<user id>/<random>.webp`
+(public like Google profile pictures, so they load without a token). Each person can write only their
+own folder. The app deletes old photos when a new one is set and all of them before deleting the account.
 
 ## Watching the free plan
 

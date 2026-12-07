@@ -10,6 +10,7 @@ import com.travelogue.app.data.settings.SettingsRepository
 import com.travelogue.app.data.sync.AccountRepository
 import com.travelogue.app.data.sync.CollaborationRepository
 import com.travelogue.app.data.sync.NetworkMonitor
+import com.travelogue.app.data.sync.ProfileRepository
 import com.travelogue.app.data.sync.SharedTrips
 import com.travelogue.app.data.sync.SupabaseBackend
 import com.travelogue.app.data.sync.SyncEngine
@@ -43,6 +44,7 @@ class AppContainer(context: Context) {
     // Supabase backend: account, sync and sharing.
     val supabase by lazy { SupabaseBackend.create() }
     val accounts: AccountRepository by lazy { AccountRepository(supabase, appScope) }
+    val profiles: ProfileRepository by lazy { ProfileRepository(supabase, database.syncDao(), accounts, appContext, appScope) }
     val network: NetworkMonitor by lazy { NetworkMonitor(appContext, appScope) }
     val sharedTrips: SharedTrips by lazy { SharedTrips(database.syncDao(), appScope) }
     val syncEngine: SyncEngine by lazy {

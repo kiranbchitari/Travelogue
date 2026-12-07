@@ -20,6 +20,11 @@ import kotlinx.serialization.Serializable
 /** Joining a shared trip from an invite link. */
 @Serializable data class JoinTripRoute(val code: String)
 
+// Account
+@Serializable data object SignInRoute
+/** [setup]: the step right after the first sign-in ("Skip for now" instead of back). */
+@Serializable data class ProfileRoute(val setup: Boolean = false)
+
 // Records inside a trip (id = 0 means "new")
 @Serializable data class ExpenseEditorRoute(val tripId: Long, val expenseId: Long = 0)
 @Serializable data class ActivityEditorRoute(val tripId: Long, val activityId: Long = 0, val dayId: Long = 0)
