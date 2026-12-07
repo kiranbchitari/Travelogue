@@ -87,7 +87,7 @@ class TripRouteTest {
 
     @Test fun `the drawn line starts and ends on the stops`() {
         val route = TripRoutes.build(listOf(fortKochi, lake, estate), today)
-        val line = TripRoutes.curve(route.stops, pointsPerLeg = 8)
+        val line = TripRoutes.line(route.stops, pointsPerLeg = 8)
         assertEquals(1 + 2 * 8, line.size)
         assertEquals(route.stops.first().point, line.first())
         assertEquals(route.stops.last().point.latitude, line.last().latitude, 1e-9)
@@ -95,8 +95,37 @@ class TripRouteTest {
         assertEquals(route.stops[1].point.latitude, line[8].latitude, 1e-9)
     }
 
+    @Test fun `a leg with a known road is drawn and measured along it`() {
+        val route = TripRoutes.build(listOf(fortKochi, lake, estate), today)
+        val straight = route.stops[1].kmFromPrevious
+        val bend = GeoPoint(9.80, 76.36)
+        val road = RoadLeg(km = 52.0, line = listOf(GeoPoint(9.9650, 76.2430), bend, GeoPoint(9.5920, 76.3930)))
+        val withRoad = route.withRoads(mapOf(TripRoutes.legKey(route.stops[0].point, route.stops[1].point) to road))
+
+        assertEquals(52.0, withRoad.stops[1].kmFromPrevious, 0.0)
+        assertEquals(1, withRoad.roadLegs)
+        assertEquals(2, withRoad.legs)
+        assertEquals(route.totalKm - straight + 52.0, withRoad.totalKm, 1e-9)
+
+        val line = TripRoutes.line(withRoad.stops, pointsPerLeg = 8)
+        // The first dot, the road, the second dot, then the curve of the leg that has no road.
+        assertEquals(1 + 3 + 1 + 8, line.size)
+        assertEquals(route.stops[0].point, line.first())
+        assertEquals(bend, line[2])
+        assertEquals(route.stops[1].point, line[4])
+    }
+
+    @Test fun `a road for some other leg changes nothing`() {
+        val route = TripRoutes.build(listOf(fortKochi, lake, estate), today)
+        val elsewhere = RoadLeg(10.0, listOf(GeoPoint(1.0, 1.0), GeoPoint(1.1, 1.1)))
+        // The same two stops the other way round are a different leg.
+        val back = TripRoutes.legKey(route.stops[1].point, route.stops[0].point)
+        assertTrue(route.withRoads(mapOf(back to elsewhere)) === route)
+        assertEquals(0, route.roadLegs)
+    }
+
     @Test fun `one stop has no line`() {
         val route = TripRoutes.build(listOf(fortKochi), today)
-        assertEquals(1, TripRoutes.curve(route.stops).size)
+        assertEquals(1, TripRoutes.line(route.stops).size)
     }
 }

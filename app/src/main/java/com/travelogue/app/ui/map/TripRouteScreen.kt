@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -37,6 +38,7 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.PhotoOwner
 import com.travelogue.app.data.db.entity.TripEntity
+import com.travelogue.app.data.location.RoadRoutes
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
 import com.travelogue.app.data.repository.TripRepository
@@ -50,6 +52,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
@@ -61,7 +64,7 @@ data class TripRouteState(
     val loaded: Boolean = false,
 )
 
-class TripRouteViewModel(trips: TripRepository, journal: JournalRepository, photos: PhotoRepository, tripId: Long) : ViewModel() {
+class TripRouteViewModel(trips: TripRepository, journal: JournalRepository, photos: PhotoRepository, roads: RoadRoutes, tripId: Long) : ViewModel() {
     val state: StateFlow<TripRouteState> = combine(trips.observeTrip(tripId), journal.observePlaces(tripId), photos.observeForTrip(tripId)) { trip, places, shots ->
         TripRouteState(
             trip = trip,
@@ -69,13 +72,16 @@ class TripRouteViewModel(trips: TripRepository, journal: JournalRepository, phot
             photos = shots.filter { it.ownerType == PhotoOwner.PLACE }.mapNotNull { it.ownerId }.groupingBy { it }.eachCount(),
             loaded = true,
         )
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripRouteState())
+    }
+        .onEach { roads.load(it.route) }
+        .combine(roads.legs) { state, legs -> state.copy(route = state.route.withRoads(legs)) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TripRouteState())
 }
 
 /** The trip's route on a map you can move around, with the stops listed in a sheet underneath. */
 @Composable
 fun TripRouteScreen(nav: Nav, tripId: Long) {
-    val vm = appViewModel(key = "route-$tripId") { TripRouteViewModel(trips, journal, photos, tripId) }
+    val vm = appViewModel(key = "route-$tripId") { TripRouteViewModel(trips, journal, photos, roads, tripId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val c = Travel.colors
     val density = LocalDensity.current
@@ -172,13 +178,28 @@ private fun RouteSheet(
         }
         if (route.stops.size > 1) {
             Text(
-                "Distances are straight lines between stops, not the roads taken.",
+                RouteText.note(route),
                 style = Travel.type.bodySmall, color = c.inkFaint,
                 modifier = Modifier.padding(horizontal = Space.sm).padding(top = Space.sm),
             )
         }
+        if (route.roadLegs > 0) {
+            // The roads are OpenStreetMap's, which anyone can correct: its routing service asks for this link.
+            val links = LocalUriHandler.current
+            Text(
+                "Road looks wrong? Fix it on OpenStreetMap",
+                style = Travel.type.bodySmall, color = c.accent,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .clip(Shapes.sm)
+                    .clickable { runCatching { links.openUri(FIX_THE_MAP) } }
+                    .padding(horizontal = Space.sm, vertical = 4.dp),
+            )
+        }
     }
 }
+
+private const val FIX_THE_MAP = "https://www.openstreetmap.org/fixthemap"
 
 @Composable
 private fun StopRow(stop: RouteStop, photos: Map<Long, Int>, on: Boolean, onClick: () -> Unit, onOpenPlace: (Long) -> Unit) {

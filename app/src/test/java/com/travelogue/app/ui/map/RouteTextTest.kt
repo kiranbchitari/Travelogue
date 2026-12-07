@@ -1,6 +1,7 @@
 package com.travelogue.app.ui.map
 
 import com.travelogue.app.data.db.entity.PlaceEntity
+import com.travelogue.app.domain.RoadLeg
 import com.travelogue.app.domain.TripRoute
 import com.travelogue.app.domain.TripRoutes
 import org.junit.Assert.assertEquals
@@ -28,6 +29,19 @@ class RouteTextTest {
     @Test fun `a route is summed up with its distance`() {
         val route = TripRoutes.build(listOf(place(1, 9.9658, 76.2421), place(2, 9.5916, 76.3940), place(3, 10.0753, 77.2208)), day.plusDays(30))
         assertEquals("3 stops · ${RouteText.km(route.totalKm)}", RouteText.summary(route))
+    }
+
+    @Test fun `the note says what the distances follow`() {
+        val route = TripRoutes.build(listOf(place(1, 9.9658, 76.2421), place(2, 9.5916, 76.3940), place(3, 10.0753, 77.2208)), day.plusDays(30))
+        fun road(from: Int, to: Int) = TripRoutes.legKey(route.stops[from].point, route.stops[to].point) to
+            RoadLeg(50.0, listOf(route.stops[from].point, route.stops[to].point))
+
+        assertEquals("Distances are straight lines between stops, not the roads taken.", RouteText.note(route))
+        assertEquals("Distances follow the roads between stops.", RouteText.note(route.withRoads(mapOf(road(0, 1), road(1, 2)))))
+        assertEquals(
+            "Distances follow the roads where one was found. The other legs are straight lines.",
+            RouteText.note(route.withRoads(mapOf(road(0, 1)))),
+        )
     }
 
     @Test fun `one stop has no distance`() {

@@ -5,7 +5,9 @@ import com.travelogue.app.core.storage.MediaStorage
 import com.travelogue.app.data.backup.BackupManager
 import com.travelogue.app.data.backup.DemoDataSeeder
 import com.travelogue.app.data.db.AppDatabase
+import com.travelogue.app.BuildConfig
 import com.travelogue.app.data.location.PlaceLocator
+import com.travelogue.app.data.location.RoadRoutes
 import com.travelogue.app.data.repository.*
 import com.travelogue.app.data.settings.SettingsRepository
 import com.travelogue.app.data.sync.AccountRepository
@@ -21,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import java.io.File
 
 /**
  * Hand-wired dependency graph (no DI framework). One instance lives in [com.travelogue.app.TravelogueApp].
@@ -58,6 +61,13 @@ class AppContainer(context: Context) {
     /** Finds where places are (from their map link or name) so they can go on a trip's route map. */
     val locator: PlaceLocator by lazy {
         PlaceLocator(appContext, database, appScope, isOnline = { network.isOnline() }, canEdit = { sharing.canEdit(it).first() })
+    }
+    /** Looks up the roads between a route's stops, and keeps them on the phone. */
+    val roads: RoadRoutes by lazy {
+        RoadRoutes(
+            File(appContext.filesDir, "road-routes"), appScope, isOnline = { network.isOnline() },
+            baseUrl = BuildConfig.ROUTING_URL, userAgent = "Travelogue/${BuildConfig.VERSION_NAME} (Android)",
+        )
     }
 
     val demo: DemoDataSeeder by lazy { DemoDataSeeder(appContext, database, media, trips, expenses, journal, diary, photos, settings) }

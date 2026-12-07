@@ -43,7 +43,7 @@ import com.travelogue.app.domain.coverFrame
 
 @Composable
 fun TripTimelineScreen(nav: Nav, tripId: Long) {
-    val vm = appViewModel(key = "timeline-$tripId") { TripTimelineViewModel(trips, diary, journal, expenses, photos, tripId) }
+    val vm = appViewModel(key = "timeline-$tripId") { TripTimelineViewModel(trips, diary, journal, expenses, photos, roads, tripId) }
     // Places saved without coordinates are found from their link or name, so the map can show them.
     val container = appContainer()
     LaunchedEffect(tripId) { container.locator.fillMissing(tripId) }

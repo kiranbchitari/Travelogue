@@ -47,8 +47,8 @@ import kotlin.math.roundToInt
 data class MapInsets(val left: Int = 40, val top: Int = 40, val right: Int = 40, val bottom: Int = 40)
 
 /**
- * A real map with the trip's route drawn on it: a curve through numbered stops in the order they
- * were visited. The map is OpenStreetMap served by OpenFreeMap, which is free and needs no key, in a
+ * A real map with the trip's route drawn on it: a line through numbered stops in the order they
+ * were visited, along the roads between them where those are known. The map is OpenStreetMap served by OpenFreeMap, which is free and needs no key, in a
  * quiet style tinted with the app theme's colours.
  *
  * When the map can't be loaded (offline and never seen before) the route is still drawn, on a plain
@@ -166,7 +166,8 @@ private class RouteMapController(context: Context, private val interactive: Bool
     private var styledFor: MapLook? = null
     private var drawnRoute: TripRoute? = null
     private var drawnSelected: Int? = -1
-    private var framedRoute: TripRoute? = null
+    /** The corners last fitted in view: south, west, north, east. */
+    private var framedBox: List<Double>? = null
     private var framedInsets: MapInsets? = null
     private var framedSelected: Int? = null
 
@@ -216,7 +217,7 @@ private class RouteMapController(context: Context, private val interactive: Bool
             styledFor = look
             style = null
             drawnRoute = null
-            framedRoute = null
+            framedBox = null
             val builder = if (plain) Style.Builder().fromJson(plainStyle(look)) else Style.Builder().fromUri(if (look.dark) STYLE_DARK else STYLE_LIGHT)
             m.setStyle(builder) { loaded ->
                 if (destroyed) return@setStyle
@@ -246,18 +247,21 @@ private class RouteMapController(context: Context, private val interactive: Bool
             return
         }
         val pad = intArrayOf(insets.left, insets.top, insets.right, insets.bottom).map { (it * density).roundToInt() }
-        if (framedRoute != route || framedInsets != insets) {
-            val first = framedRoute == null
-            framedRoute = route
+        // The whole line, not just the stops: a road can swing well outside them.
+        val line = TripRoutes.line(route.stops)
+        val box = listOf(line.minOf { it.latitude }, line.minOf { it.longitude }, line.maxOf { it.latitude }, line.maxOf { it.longitude })
+        if (framedBox != box || framedInsets != insets) {
+            val first = framedBox == null
+            framedBox = box
             framedInsets = insets
             framedSelected = selected
-            val points = route.stops.map { LatLng(it.point.latitude, it.point.longitude) }
-            val update = if (points.size == 1) {
+            val update = if (route.stops.size == 1) {
                 m.setPadding(pad[0], pad[1], pad[2], pad[3])
-                CameraUpdateFactory.newLatLngZoom(points.first(), 11.5)
+                CameraUpdateFactory.newLatLngZoom(LatLng(box[0], box[1]), 11.5)
             } else {
                 m.setPadding(0, 0, 0, 0)
-                CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(points).build(), pad[0], pad[1], pad[2], pad[3])
+                val corners = listOf(LatLng(box[0], box[1]), LatLng(box[2], box[3]))
+                CameraUpdateFactory.newLatLngBounds(LatLngBounds.Builder().includes(corners).build(), pad[0], pad[1], pad[2], pad[3])
             }
             runCatching { if (first) m.moveCamera(update) else m.easeCamera(update, 500) }
             return
@@ -290,7 +294,7 @@ private class RouteMapController(context: Context, private val interactive: Bool
         s.addSource(GeoJsonSource(SRC_STOPS, stopsJson(TripRoute.Empty, null)))
         s.addLayer(
             LineLayer(LAYER_GLOW, SRC_ROUTE).withProperties(
-                PropertyFactory.lineColor(look.line), PropertyFactory.lineWidth(9f), PropertyFactory.lineOpacity(0.16f),
+                PropertyFactory.lineColor(look.line), PropertyFactory.lineWidth(7f), PropertyFactory.lineOpacity(0.12f),
                 PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
             ),
         )
@@ -368,7 +372,7 @@ private class RouteMapController(context: Context, private val interactive: Bool
 
     private fun routeJson(route: TripRoute): String {
         val coordinates = JSONArray()
-        TripRoutes.curve(route.stops).forEach { coordinates.put(JSONArray().put(it.longitude).put(it.latitude)) }
+        TripRoutes.line(route.stops).forEach { coordinates.put(JSONArray().put(it.longitude).put(it.latitude)) }
         // A line needs two points; a lone stop has no route to draw.
         if (coordinates.length() < 2) return """{"type":"FeatureCollection","features":[]}"""
         return JSONObject()

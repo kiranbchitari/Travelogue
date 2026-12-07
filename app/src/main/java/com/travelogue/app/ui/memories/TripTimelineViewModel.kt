@@ -8,6 +8,7 @@ import com.travelogue.app.data.repository.ExpenseRepository
 import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
 import com.travelogue.app.data.repository.TripRepository
+import com.travelogue.app.data.location.RoadRoutes
 import com.travelogue.app.domain.CurrencyConverter
 import com.travelogue.app.domain.TripRoute
 import com.travelogue.app.domain.TripRoutes
@@ -117,6 +118,7 @@ class TripTimelineViewModel(
     journal: JournalRepository,
     expenses: ExpenseRepository,
     photos: PhotoRepository,
+    roads: RoadRoutes,
     tripId: Long,
 ) : ViewModel() {
     private val a = combine(
@@ -130,7 +132,11 @@ class TripTimelineViewModel(
 
     val state: StateFlow<TimelineState> = combine(a, b, trips.observeRates(tripId), diary.observeEntryTags()) { pa, pb, rates, tags ->
         build(pa, pb, rates.associate { it.currency to it.rate }, tags.groupBy({ it.entryId }, { it.name }))
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TimelineState())
+    }
+        // The route is drawn straight away; its roads are looked up behind and drawn in as they arrive.
+        .onEach { roads.load(it.route) }
+        .combine(roads.legs) { state, legs -> state.copy(route = state.route.withRoads(legs)) }
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TimelineState())
 
     private fun build(a: PartA, b: PartB, rates: Map<String, Double>, tags: Map<Long, List<String>>): TimelineState {
         val trip = a.trip ?: return TimelineState(loaded = true)

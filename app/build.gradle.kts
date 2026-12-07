@@ -36,6 +36,10 @@ android {
         buildConfigField("String", "SUPABASE_KEY", "\"${providers.gradleProperty("supabase.publishableKey").get()}\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${providers.gradleProperty("google.webClientId").get()}\"")
 
+        // Where road routes are asked for: an OSRM server. The default is the OpenStreetMap community's
+        // free one, which makes no promises; set routing.url in gradle.properties to use another.
+        buildConfigField("String", "ROUTING_URL", "\"${providers.gradleProperty("routing.url").getOrElse("https://routing.openstreetmap.de/routed-car")}\"")
+
         if (s24Build) {
             minSdk = 34 // S24 Ultra shipped with Android 14; lets R8 drop old-API compat paths
             ndk { abiFilters += "arm64-v8a" }
