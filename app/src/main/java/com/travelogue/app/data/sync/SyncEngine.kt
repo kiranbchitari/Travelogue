@@ -357,9 +357,12 @@ class SyncEngine(
         if (!file.exists()) return true
         val isImage = file.extension.lowercase() in MediaStorage.IMAGE_EXT || documentMime?.startsWith("image/") == true
         val webp = if (isImage) ImageOptimizer.toWebp(file) else null
-        val bytes = webp ?: file.readBytes().also { if (it.size > MAX_FILE_BYTES) { Log.w(TAG, "skip large file $path"); return true } }
+        // Pictures go up as a small WebP; anything else is gzipped when that makes it smaller (lossless).
+        val bytes = webp ?: FilePacking.pack(file.readBytes().also { if (it.size > MAX_FILE_BYTES) { Log.w(TAG, "skip large file $path"); return true } })
         val type = when {
             webp != null -> ContentType("image", "webp")
+            // Packed bytes are no longer a PDF (or whatever it was) to anything but this app.
+            FilePacking.isPacked(bytes) -> ContentType.Application.OctetStream
             documentMime != null -> runCatching { ContentType.parse(documentMime) }.getOrDefault(ContentType.Application.OctetStream)
             else -> ContentType.Application.OctetStream
         }
@@ -367,6 +370,7 @@ class SyncEngine(
             upsert = true
             contentType = type
         }
+        Log.i(TAG, "uploaded ${file.extension} ${file.length() / 1024} KB as ${bytes.size / 1024} KB")
         dao.upsertFile(SyncFile(path))
         return true
     }
@@ -408,7 +412,7 @@ class SyncEngine(
                 gate.withPermit {
                     val key = storageKey(row.path) ?: return@withPermit false
                     runCatching {
-                        val bytes = bucket.downloadAuthenticated(key)
+                        val bytes = FilePacking.unpack(bucket.downloadAuthenticated(key))
                         val target = media.file(row.path)
                         target.parentFile?.mkdirs()
                         val tmp = File(target.path + ".part")
