@@ -2,13 +2,13 @@ package com.travelogue.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.travelogue.app.data.db.entity.*
+import com.travelogue.app.data.db.entity.DiaryEntryEntity
+import com.travelogue.app.data.db.entity.PlaceEntity
+import com.travelogue.app.data.db.entity.TripEntity
+import com.travelogue.app.data.db.entity.TripPhotoEntity
 import com.travelogue.app.data.sync.TripNotice
 import com.travelogue.app.di.AppContainer
 import com.travelogue.app.ui.notifications.notificationItems
-import com.travelogue.app.ui.trips.TripSummary
-import com.travelogue.app.ui.trips.buildTripSummaries
-import com.travelogue.app.ui.trips.isPast
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -17,21 +17,32 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Home is about the journeys themselves; spending lives on the Expenses tab. */
+/**
+ * Home is one story, not a dashboard: the trip that matters today with a single next step, a photo
+ * brought back for today, and the other trips. Counts and money live on their own tabs.
+ */
 data class HomeState(
     val loaded: Boolean = false,
-    val tripCount: Int = 0,
-    val placesCount: Int = 0,
-    val travelDays: Int = 0,
-    val upcoming: List<TripSummary> = emptyList(),
-    val recent: List<TripSummary> = emptyList(),
-    val recentPhotos: List<TripPhotoEntity> = emptyList(),
+    val hasTrips: Boolean = false,
+    /** The sentence under the greeting. */
+    val line: String = "",
+    val spotlight: Spotlight? = null,
+    val memory: Memory? = null,
+    /** Other recent photos, for the strip under the memory. */
+    val morePhotos: List<TripPhotoEntity> = emptyList(),
+    val others: List<TripEntity> = emptyList(),
+    val today: LocalDate = LocalDate.now(),
 )
 
 class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
+    /** Whether the user may add to a trip: always, unless they joined it as a viewer. */
+    private val canEdit = combine(c.sharing.membersByTrip, c.accounts.account) { members, account ->
+        { tripId: Long -> members[tripId]?.firstOrNull { it.userId == account?.id }?.canEdit ?: true }
+    }
+
     val state: StateFlow<HomeState> = combine(
-        c.trips.observeTrips(), c.expenses.observeAll(), c.trips.observeAllRates(), c.journal.observeAllPlaces(), c.photos.observeAll(), ::build,
+        c.trips.observeTrips(), c.journal.observeAllPlaces(), c.photos.observeAll(), c.diary.observeAll(), canEdit, ::build,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeState())
 
     /** Shared trips the user lost (removed, or the owner deleted them), until dismissed. */
@@ -46,29 +57,32 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
     private fun build(
         trips: List<TripEntity>,
-        expenses: List<ExpenseEntity>,
-        rates: List<CurrencyRateEntity>,
         places: List<PlaceEntity>,
         photos: List<TripPhotoEntity>,
+        diary: List<DiaryEntryEntity>,
+        canEdit: (Long) -> Boolean,
     ): HomeState {
         val today = LocalDate.now()
-        // Expenses and rates only feed the spend-against-budget line on each trip card.
-        val summaries = buildTripSummaries(trips, expenses, rates)
-
-        val travelDays = trips.filter { !it.startDate.isAfter(today) }.sumOf { t ->
-            val end = if (t.endDate.isAfter(today)) today else t.endDate
-            (end.toEpochDay() - t.startDate.toEpochDay() + 1).toInt().coerceAtLeast(0)
-        }
-
-        val visible = summaries.filter { !it.trip.archived }
+        val placeCounts = places.groupingBy { it.tripId }.eachCount()
+        val photoCounts = photos.groupingBy { it.tripId }.eachCount()
+        val diaryCounts = diary.groupingBy { it.tripId }.eachCount()
+        val spotlight = HomeStory.spotlight(
+            trips, today,
+            placeCount = { placeCounts[it] ?: 0 },
+            memoryCount = { (photoCounts[it] ?: 0) + (diaryCounts[it] ?: 0) },
+            canEdit = canEdit,
+        )
+        val memory = HomeStory.memory(photos, trips, today)
+        val liveTrips = trips.filterNot { it.archived }.map { it.id }.toSet()
         return HomeState(
             loaded = true,
-            tripCount = trips.size,
-            placesCount = places.size,
-            travelDays = travelDays,
-            upcoming = visible.filter { !it.trip.isPast(today) }.sortedBy { it.trip.startDate },
-            recent = visible.filter { it.trip.isPast(today) }.sortedByDescending { it.trip.endDate }.take(5),
-            recentPhotos = photos.sortedByDescending { it.createdAt }.take(12),
+            hasTrips = trips.isNotEmpty(),
+            line = HomeStory.line(spotlight, trips.isNotEmpty()),
+            spotlight = spotlight,
+            memory = memory,
+            morePhotos = photos.filter { it.tripId in liveTrips && it.id != memory?.photo?.id }.sortedByDescending { it.createdAt }.take(10),
+            others = HomeStory.others(trips, spotlight, today),
+            today = today,
         )
     }
 }

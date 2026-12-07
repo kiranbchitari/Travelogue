@@ -345,6 +345,17 @@ private fun LightSystemBarIcons() {
 
 // The dusk scene ---------------------------------------------------------------------------------
 
+/** The sign-in page's dusk scene on its own, for the first thing a new traveller sees on Home. */
+@Composable
+internal fun DuskArt(modifier: Modifier = Modifier) {
+    val drift by rememberInfiniteTransition(label = "water")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "drift")
+    Canvas(modifier.background(Dusk.Deep)) {
+        // The sun sits in the upper half; the lower part is dark water for words to sit on.
+        drawDusk(drift, (size.height * 0.1f)..(size.height * 0.56f))
+    }
+}
+
 private object Dusk {
     /** The bottom of the water, and the colour behind everything. */
     val Deep = Color(0xFF06060E)

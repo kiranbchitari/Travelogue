@@ -181,14 +181,14 @@ fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** The people on a trip (empty unless it's been synced), for the shared-trip avatars on cards. */
 @Composable
-private fun rememberTripMembers(tripId: Long): List<TripMember> {
+internal fun rememberTripMembers(tripId: Long): List<TripMember> {
     val byTrip by appContainer().sharing.membersByTrip.collectAsStateWithLifecycle()
     return byTrip[tripId].orEmpty()
 }
 
 /** How many things other people added to the trip since it was last opened. */
 @Composable
-private fun rememberUnseenActivity(tripId: Long): Int {
+internal fun rememberUnseenActivity(tripId: Long): Int {
     val unseen by appContainer().sharing.unseenActivity.collectAsStateWithLifecycle()
     return unseen[tripId] ?: 0
 }
@@ -197,7 +197,7 @@ private fun newLabel(n: Int) = if (n > 99) "99+ new" else "$n new"
 
 /** "3 NEW" on a cover photo: solid white so it stands out from the other tags on any picture. */
 @Composable
-private fun NewPhotoTag(n: Int) {
+internal fun NewPhotoTag(n: Int) {
     Text(
         newLabel(n).uppercase(),
         style = Travel.type.overline.copy(letterSpacing = 0.1.em),
