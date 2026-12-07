@@ -33,7 +33,7 @@ import com.travelogue.app.ui.navigation.Nav
 
 @Composable
 fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
-    val vm = appViewModel(key = "place-editor-$tripId-$placeId") { PlaceEditorViewModel(journal, photos, trips, tripId, placeId) }
+    val vm = appViewModel(key = "place-editor-$tripId-$placeId") { PlaceEditorViewModel(journal, photos, trips, locator, tripId, placeId) }
     val context = LocalContext.current
     val saved by vm.savedPhotos.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
@@ -117,7 +117,7 @@ fun PlaceEditorScreen(nav: Nav, tripId: Long, placeId: Long) {
                     )
                 }
                 Text(
-                    "Saved links and coordinates open in any maps app installed on your phone. Nothing is looked up online.",
+                    "Leave the coordinates empty and the place is found from its link, or its name and address, when you're online. That puts it on the trip's map.",
                     style = Travel.type.bodySmall,
                     color = Travel.colors.inkFaint,
                     modifier = Modifier.padding(horizontal = 4.dp),

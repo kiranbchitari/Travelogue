@@ -145,12 +145,12 @@ class DemoDataSeeder(
 
         val fortKochi = journal.savePlace(PlaceEntity(tripId = tripId, name = "Fort Kochi Beach", address = "Fort Kochi, Kochi", mapsUrl = "https://maps.google.com/?q=Fort+Kochi+Beach", latitude = 9.9658, longitude = 76.2421, category = PlaceCategory.BEACH, visitDate = start, rating = 4, description = "Chinese fishing nets, old Dutch bungalows and the best evening light."))
         addPhotos(tripId, uuid, PhotoOwner.PLACE, fortKochi, start.atTime(18, 0), "k_fk1" to "Fishing nets at dusk", "k_fk2" to "")
-        journal.savePlace(PlaceEntity(tripId = tripId, name = "Kashi Art Café", address = "Burgher Street, Fort Kochi", category = PlaceCategory.RESTAURANT, visitDate = start, rating = 5, description = "Gallery-café with a leafy courtyard. Get the chocolate cake."))
+        journal.savePlace(PlaceEntity(tripId = tripId, name = "Kashi Art Café", address = "Burgher Street, Fort Kochi", latitude = 9.9677, longitude = 76.2425, category = PlaceCategory.RESTAURANT, visitDate = start, rating = 5, description = "Gallery-café with a leafy courtyard. Get the chocolate cake."))
         val vembanad = journal.savePlace(PlaceEntity(tripId = tripId, name = "Vembanad Lake", address = "Alappuzha", latitude = 9.5916, longitude = 76.3940, category = PlaceCategory.NATURE, visitDate = start.plusDays(2), rating = 5, description = "Kerala's longest lake. Kingfishers everywhere."))
         addPhotos(tripId, uuid, PhotoOwner.PLACE, vembanad, start.plusDays(2).atTime(7, 0), "k_vemb" to "Morning mist on Vembanad")
-        val kolukkumalai = journal.savePlace(PlaceEntity(tripId = tripId, name = "Kolukkumalai Tea Estate", address = "Suryanelli, Munnar", category = PlaceCategory.ADVENTURE, visitDate = start.plusDays(4), rating = 5, description = "Bumpy jeep ride, unforgettable sunrise above the clouds."))
+        val kolukkumalai = journal.savePlace(PlaceEntity(tripId = tripId, name = "Kolukkumalai Tea Estate", address = "Suryanelli, Munnar", latitude = 10.0753, longitude = 77.2208, category = PlaceCategory.ADVENTURE, visitDate = start.plusDays(4), rating = 5, description = "Bumpy jeep ride, unforgettable sunrise above the clouds."))
         addPhotos(tripId, uuid, PhotoOwner.PLACE, kolukkumalai, start.plusDays(4).atTime(6, 15), "k_kol1" to "Sunrise above the clouds", "k_kol2" to "Tea rows")
-        journal.savePlace(PlaceEntity(tripId = tripId, name = "Mattancherry Palace", address = "Mattancherry, Kochi", category = PlaceCategory.HISTORICAL, visitDate = start.plusDays(1), rating = 0, description = "Closed on the day we went — next time."))
+        journal.savePlace(PlaceEntity(tripId = tripId, name = "Mattancherry Palace", address = "Mattancherry, Kochi", latitude = 9.9583, longitude = 76.2594, category = PlaceCategory.HISTORICAL, visitDate = start.plusDays(1), rating = 0, description = "Closed on the day we went — next time."))
 
         journal.saveBooking(BookingEntity(tripId = tripId, title = "BLR → COK", type = BookingType.FLIGHT, provider = "IndiGo 6E 467", reference = "QX7P2L", fromPlace = "Bengaluru", toPlace = "Kochi", departure = start.atTime(7, 45), arrival = start.atTime(9, 0), amount = 14850.0, currency = "INR"))
         journal.saveBooking(BookingEntity(tripId = tripId, title = "Ernakulam → Bengaluru", type = BookingType.TRAIN, provider = "Kochuveli Express · 3A", reference = "PNR 4521890336", fromPlace = "Ernakulam", toPlace = "Bengaluru", departure = end.atTime(22, 10), arrival = end.plusDays(1).atTime(9, 30), amount = 4185.0, currency = "INR"))
@@ -217,9 +217,9 @@ class DemoDataSeeder(
 
         val belem = journal.savePlace(PlaceEntity(tripId = tripId, name = "Belém Tower", category = PlaceCategory.HISTORICAL, visitDate = start.plusDays(1), rating = 4, latitude = 38.6916, longitude = -9.2160, description = "Manueline lace in stone at the mouth of the Tagus."))
         addPhotos(tripId, uuid, PhotoOwner.PLACE, belem, start.plusDays(1).atTime(12, 0), "p_belem" to "")
-        val pena = journal.savePlace(PlaceEntity(tripId = tripId, name = "Pena Palace", address = "Sintra", category = PlaceCategory.ATTRACTION, visitDate = start.plusDays(2), rating = 5, description = "A fairytale painted in yellow and red, floating in fog."))
+        val pena = journal.savePlace(PlaceEntity(tripId = tripId, name = "Pena Palace", address = "Sintra", latitude = 38.7876, longitude = -9.3906, category = PlaceCategory.ATTRACTION, visitDate = start.plusDays(2), rating = 5, description = "A fairytale painted in yellow and red, floating in fog."))
         addPhotos(tripId, uuid, PhotoOwner.PLACE, pena, start.plusDays(2).atTime(11, 0), "p_pena1" to "Pena in the fog", "p_pena2" to "")
-        journal.savePlace(PlaceEntity(tripId = tripId, name = "Livraria Lello", address = "Porto", category = PlaceCategory.SHOPPING, visitDate = start.plusDays(4), rating = 3, description = "Beautiful staircase, very long queue."))
+        journal.savePlace(PlaceEntity(tripId = tripId, name = "Livraria Lello", address = "Porto", latitude = 41.1469, longitude = -8.6148, category = PlaceCategory.SHOPPING, visitDate = start.plusDays(4), rating = 3, description = "Beautiful staircase, very long queue."))
         journal.saveBooking(BookingEntity(tripId = tripId, title = "Lisbon → Porto", type = BookingType.TRAIN, provider = "Alfa Pendular", reference = "CP 7Q19X", fromPlace = "Lisbon", toPlace = "Porto", departure = start.plusDays(3).atTime(9, 39), arrival = start.plusDays(3).atTime(12, 28), amount = 49.6, currency = "EUR"))
         val d = diary.save(DiaryEntryEntity(tripId = tripId, title = "Lost in Alfama", body = "We put the map away and followed the sound of fado down staircases that turned into alleys that turned into somebody's courtyard. Ended up with grilled sardines and a jug of vinho verde on a plastic table, perfect.", dateTime = start.plusDays(1).atTime(23, 0), location = "Alfama, Lisbon", mood = Mood.JOYFUL), listOf("food", "music"))
         addPhotos(tripId, uuid, PhotoOwner.DIARY, d, start.plusDays(1).atTime(20, 0), "p_d1" to "Alfama at night", "p_d2" to "Sardines!")
@@ -266,7 +266,7 @@ class DemoDataSeeder(
         plan(3, "Tōdai-ji & the deer park", "Nara", 9, 13, 600.0)
         journal.saveContact(TravelContactEntity(tripId = tripId, name = "Ryokan front desk", type = ContactType.HOTEL_RECEPTION, phone = "+81 75 541 5315", associatedWith = "Gion Hatanaka Ryokan"))
         journal.saveContact(TravelContactEntity(tripId = tripId, name = "Japan emergency (police)", type = ContactType.EMERGENCY, phone = "110"))
-        journal.savePlace(PlaceEntity(tripId = tripId, name = "Kinkaku-ji", address = "Kita Ward, Kyoto", mapsUrl = "https://maps.google.com/?q=Kinkaku-ji", category = PlaceCategory.ATTRACTION, description = "Hoping for snow on the golden pavilion."))
+        journal.savePlace(PlaceEntity(tripId = tripId, name = "Kinkaku-ji", address = "Kita Ward, Kyoto", mapsUrl = "https://maps.google.com/?q=Kinkaku-ji", latitude = 35.0394, longitude = 135.7292, category = PlaceCategory.ATTRACTION, description = "Hoping for snow on the golden pavilion."))
     }
 
     // ------------------------------------------------------------------------------------------

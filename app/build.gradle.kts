@@ -141,6 +141,8 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     // QR codes for trip invite links.
     implementation(libs.zxing.core)
+    // The route map in a trip's story: MapLibre draws free OpenStreetMap tiles (OpenFreeMap), no key.
+    implementation(libs.maplibre.android)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)

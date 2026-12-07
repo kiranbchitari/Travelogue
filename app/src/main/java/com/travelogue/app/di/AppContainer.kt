@@ -5,6 +5,7 @@ import com.travelogue.app.core.storage.MediaStorage
 import com.travelogue.app.data.backup.BackupManager
 import com.travelogue.app.data.backup.DemoDataSeeder
 import com.travelogue.app.data.db.AppDatabase
+import com.travelogue.app.data.location.PlaceLocator
 import com.travelogue.app.data.repository.*
 import com.travelogue.app.data.settings.SettingsRepository
 import com.travelogue.app.data.sync.AccountRepository
@@ -19,6 +20,7 @@ import com.travelogue.app.data.sync.TripNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 /**
  * Hand-wired dependency graph (no DI framework). One instance lives in [com.travelogue.app.TravelogueApp].
@@ -53,6 +55,10 @@ class AppContainer(context: Context) {
     val sync: SyncManager by lazy { SyncManager(supabase, syncEngine, accounts, database.syncDao(), network, appScope) }
     val sharing: CollaborationRepository by lazy { CollaborationRepository(supabase, database, media, sync, syncEngine, accounts, sharedTrips) }
     val notifier: TripNotifier by lazy { TripNotifier(appContext) }
+    /** Finds where places are (from their map link or name) so they can go on a trip's route map. */
+    val locator: PlaceLocator by lazy {
+        PlaceLocator(appContext, database, appScope, isOnline = { network.isOnline() }, canEdit = { sharing.canEdit(it).first() })
+    }
 
     val demo: DemoDataSeeder by lazy { DemoDataSeeder(appContext, database, media, trips, expenses, journal, diary, photos, settings) }
 }

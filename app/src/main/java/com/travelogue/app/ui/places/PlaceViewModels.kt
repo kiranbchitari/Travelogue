@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travelogue.app.core.util.Intents
 import com.travelogue.app.core.util.toAmountOrNull
+import com.travelogue.app.data.location.PlaceLocator
 import com.travelogue.app.data.db.entity.PhotoOwner
 import com.travelogue.app.data.db.entity.PlaceCategory
 import com.travelogue.app.data.db.entity.PlaceEntity
@@ -153,6 +154,7 @@ class PlaceEditorViewModel(
     private val journal: JournalRepository,
     private val photoRepo: PhotoRepository,
     private val trips: TripRepository,
+    private val locator: PlaceLocator,
     val tripId: Long,
     val placeId: Long,
 ) : ViewModel(), DraftHolder {
@@ -250,6 +252,8 @@ class PlaceEditorViewModel(
                     notes = f.notes.trim(),
                 )
                 journal.savePlace(row, pending.toList())
+                // No coordinates typed: find the place from its link or name, behind the scenes.
+                locator.fillMissing(tripId)
                 removedSaved.value.forEach { photoRepo.delete(it) }
                 pending.clear()
                 finished = true

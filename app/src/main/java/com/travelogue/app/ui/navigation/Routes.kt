@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class TripDetailRoute(val tripId: Long, val tab: Int = 0, val fromNotification: Boolean = false)
 @Serializable data class TripFinanceRoute(val tripId: Long)
 @Serializable data class TripTimelineRoute(val tripId: Long)
+@Serializable data class TripRouteMapRoute(val tripId: Long)
 @Serializable data class TripGalleryRoute(val tripId: Long)
 @Serializable data class TripSharingRoute(val tripId: Long)
 /** Joining a shared trip from an invite link. */

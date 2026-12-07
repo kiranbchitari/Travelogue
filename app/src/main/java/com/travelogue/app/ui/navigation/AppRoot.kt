@@ -74,6 +74,7 @@ import com.travelogue.app.ui.memories.MemoriesScreen
 import com.travelogue.app.ui.memories.PhotoViewerScreen
 import com.travelogue.app.ui.memories.TripGalleryScreen
 import com.travelogue.app.ui.notifications.NotificationsScreen
+import com.travelogue.app.ui.map.TripRouteScreen
 import com.travelogue.app.ui.memories.TripTimelineScreen
 import com.travelogue.app.ui.places.PlaceDetailScreen
 import com.travelogue.app.ui.places.PlaceEditorScreen
@@ -175,6 +176,7 @@ private fun SignedInApp() {
             composable<TripDetailRoute> { val r = it.toRoute<TripDetailRoute>(); TripDetailScreen(nav, r.tripId, r.tab, r.fromNotification) }
             composable<TripFinanceRoute> { TripFinanceScreen(nav, it.toRoute<TripFinanceRoute>().tripId) }
             composable<TripTimelineRoute> { TripTimelineScreen(nav, it.toRoute<TripTimelineRoute>().tripId) }
+            composable<TripRouteMapRoute> { TripRouteScreen(nav, it.toRoute<TripRouteMapRoute>().tripId) }
             composable<TripGalleryRoute> { TripGalleryScreen(nav, it.toRoute<TripGalleryRoute>().tripId) }
             composable<TripSharingRoute> { TripSharingScreen(nav, it.toRoute<TripSharingRoute>().tripId) }
             composable<JoinTripRoute> { JoinTripScreen(nav, it.toRoute<JoinTripRoute>().code) }

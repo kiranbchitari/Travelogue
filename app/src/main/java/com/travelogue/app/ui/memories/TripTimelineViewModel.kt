@@ -9,6 +9,8 @@ import com.travelogue.app.data.repository.JournalRepository
 import com.travelogue.app.data.repository.PhotoRepository
 import com.travelogue.app.data.repository.TripRepository
 import com.travelogue.app.domain.CurrencyConverter
+import com.travelogue.app.domain.TripRoute
+import com.travelogue.app.domain.TripRoutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import java.time.LocalDate
@@ -88,6 +90,8 @@ data class TimelineState(
     val photoCount: Int = 0,
     val entryCount: Int = 0,
     val placeCount: Int = 0,
+    /** Where the trip went, for the map at the top of the story. Empty when no visited place has a position. */
+    val route: TripRoute = TripRoute.Empty,
     val loaded: Boolean = false,
 )
 
@@ -176,6 +180,7 @@ class TripTimelineViewModel(
             photoCount = b.photos.size,
             entryCount = a.entries.size,
             placeCount = visited.size,
+            route = TripRoutes.build(a.places, today),
             loaded = true,
         )
     }

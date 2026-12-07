@@ -32,7 +32,9 @@ import com.travelogue.app.core.designsystem.theme.Space
 import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.TripEntity
+import com.travelogue.app.ui.common.appContainer
 import com.travelogue.app.ui.common.appViewModel
+import com.travelogue.app.ui.map.RouteCard
 import com.travelogue.app.ui.diary.DiaryCardModel
 import com.travelogue.app.ui.diary.DiaryEntryCard
 import com.travelogue.app.ui.navigation.Nav
@@ -42,6 +44,9 @@ import com.travelogue.app.domain.coverFrame
 @Composable
 fun TripTimelineScreen(nav: Nav, tripId: Long) {
     val vm = appViewModel(key = "timeline-$tripId") { TripTimelineViewModel(trips, diary, journal, expenses, photos, tripId) }
+    // Places saved without coordinates are found from their link or name, so the map can show them.
+    val container = appContainer()
+    LaunchedEffect(tripId) { container.locator.fillMissing(tripId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val c = Travel.colors
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -51,6 +56,11 @@ fun TripTimelineScreen(nav: Nav, tripId: Long) {
         val heroListState = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(Modifier.fillMaxSize(), state = heroListState, contentPadding = PaddingValues(bottom = navBottom + Space.huge)) {
             item(key = "hero") { StoryHero(trip, state) }
+            if (trip != null && !state.route.isEmpty) {
+                item(key = "route") {
+                    RouteCard(state.route, onOpen = { nav.tripRoute(tripId) }, Modifier.padding(horizontal = Space.gutter).padding(top = Space.xl))
+                }
+            }
 
             if (!state.loaded) {
                 item(key = "loading") { LoadingState() }

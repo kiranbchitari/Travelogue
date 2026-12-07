@@ -37,6 +37,7 @@ class Nav(val controller: NavHostController) {
     fun trip(tripId: Long, tab: Int = TripTab.OVERVIEW, fromNotification: Boolean = false) = go(TripDetailRoute(tripId, tab, fromNotification))
     fun tripFinance(tripId: Long) = go(TripFinanceRoute(tripId))
     fun tripTimeline(tripId: Long) = go(TripTimelineRoute(tripId))
+    fun tripRoute(tripId: Long) = go(TripRouteMapRoute(tripId))
     fun tripGallery(tripId: Long) = go(TripGalleryRoute(tripId))
     fun tripSharing(tripId: Long) = go(TripSharingRoute(tripId))
     fun joinTrip(code: String) = go(JoinTripRoute(code))
