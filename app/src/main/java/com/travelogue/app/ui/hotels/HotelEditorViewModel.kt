@@ -40,6 +40,8 @@ class HotelEditorViewModel(
     private val expenses: ExpenseRepository,
     private val tripId: Long,
     private val hotelId: Long,
+    /** The check-in date a new stay starts with (for one night); null spans the whole trip. */
+    private val presetDate: LocalDate? = null,
 ) : ViewModel(), DraftHolder {
     val isEdit = hotelId != 0L
     var loaded by mutableStateOf(false); private set
@@ -128,8 +130,8 @@ class HotelEditorViewModel(
             trip = t
             if (t != null) {
                 currency = t.currency
-                checkIn = t.startDate
-                checkOut = if (t.endDate.isAfter(t.startDate)) t.endDate else t.startDate.plusDays(1)
+                checkIn = presetDate ?: t.startDate
+                checkOut = if (presetDate == null && t.endDate.isAfter(t.startDate)) t.endDate else checkIn.plusDays(1)
             }
             if (isEdit) journal.getHotel(hotelId)?.let { h ->
                 original = h

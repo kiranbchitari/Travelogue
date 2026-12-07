@@ -78,6 +78,8 @@ class DiaryEditorViewModel(
     private val photos: PhotoRepository,
     val tripId: Long,
     val entryId: Long,
+    /** The date a new entry starts on; null picks today, or the trip's first day outside the trip. */
+    private val presetDate: LocalDate? = null,
 ) : ViewModel(), DraftHolder {
     val isNew = entryId == 0L
 
@@ -150,7 +152,7 @@ class DiaryEditorViewModel(
                     finished = true
                 }
             } else {
-                date = defaultTripDate(t)
+                date = presetDate ?: defaultTripDate(t)
                 time = LocalTime.now().withSecond(0).withNano(0)
             }
             loading = false

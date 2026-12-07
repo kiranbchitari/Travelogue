@@ -30,15 +30,17 @@ import kotlinx.serialization.Serializable
 @Serializable data class ProfileRoute(val setup: Boolean = false)
 
 // Records inside a trip (id = 0 means "new")
-@Serializable data class ExpenseEditorRoute(val tripId: Long, val expenseId: Long = 0)
+/** [day] (an epoch day, 0 for none) is the date a new record starts on, when it is not simply today. Hotels, places and diary entries take it too. */
+@Serializable data class ExpenseEditorRoute(val tripId: Long, val expenseId: Long = 0, val day: Long = 0)
 @Serializable data class ActivityEditorRoute(val tripId: Long, val activityId: Long = 0, val dayId: Long = 0)
-@Serializable data class HotelEditorRoute(val tripId: Long, val hotelId: Long = 0)
+@Serializable data class HotelEditorRoute(val tripId: Long, val hotelId: Long = 0, val day: Long = 0)
 @Serializable data class HotelDetailRoute(val hotelId: Long)
-@Serializable data class PlaceEditorRoute(val tripId: Long, val placeId: Long = 0)
+@Serializable data class PlaceEditorRoute(val tripId: Long, val placeId: Long = 0, val day: Long = 0)
 @Serializable data class PlaceDetailRoute(val placeId: Long)
 @Serializable data class BookingEditorRoute(val tripId: Long, val bookingId: Long = 0)
 @Serializable data class ContactEditorRoute(val tripId: Long, val contactId: Long = 0)
-@Serializable data class DiaryEditorRoute(val tripId: Long, val entryId: Long = 0)
+/** [day] as in [ExpenseEditorRoute]: the date a new entry starts on. */
+@Serializable data class DiaryEditorRoute(val tripId: Long, val entryId: Long = 0, val day: Long = 0)
 @Serializable data class DiaryDetailRoute(val entryId: Long)
 
 /** tripId = 0 shows photos from all trips. */

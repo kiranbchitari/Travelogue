@@ -31,6 +31,8 @@ class ExpenseEditorViewModel(
     private val expenses: ExpenseRepository,
     val tripId: Long,
     val expenseId: Long,
+    /** The date a new expense starts on; null picks today, or the trip's first day outside the trip. */
+    private val presetDate: LocalDate? = null,
 ) : ViewModel(), DraftHolder {
 
     val isEdit = expenseId != 0L
@@ -116,7 +118,7 @@ class ExpenseEditorViewModel(
             } else if (t != null) {
                 currency = t.currency
                 val today = LocalDate.now()
-                date = if (!today.isBefore(t.startDate) && !today.isAfter(t.endDate)) today else t.startDate
+                date = presetDate ?: if (!today.isBefore(t.startDate) && !today.isAfter(t.endDate)) today else t.startDate
                 time = if (date == today) LocalTime.now().withSecond(0).withNano(0) else null
                 paidBy = travellers.firstOrNull()?.id
                 participants = travellers.map { it.id }.toSet()

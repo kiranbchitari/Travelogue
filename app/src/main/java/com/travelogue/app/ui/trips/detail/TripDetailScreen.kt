@@ -49,6 +49,8 @@ import com.travelogue.app.data.db.entity.TripEntity
 import com.travelogue.app.data.db.entity.TripStatus
 import com.travelogue.app.ui.backup.rememberTripExporter
 import com.travelogue.app.ui.bookings.TripBookingsTab
+import com.travelogue.app.ui.common.appContainer
+import com.travelogue.app.data.tripmode.TripModeState
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.contacts.TripContactsTab
 import com.travelogue.app.ui.diary.TripDiaryTab
@@ -136,7 +138,13 @@ private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailSt
 
     // Viewers only see what doesn't change the trip.
     val canEdit = s.canEdit
+    val tripMode = appContainer().tripMode
+    val mode by tripMode.state.collectAsStateWithLifecycle()
+    val modeOn = (mode as? TripModeState.On)?.tripId == trip.id
     val menu = listOfNotNull(
+        // Reachable from every tab of the trip, not only the overview's card.
+        if (modeOn) MenuItem("Leave Trip mode", Icons.Rounded.WbSunny) { tripMode.leave() }
+        else MenuItem("Start Trip mode", Icons.Rounded.WbSunny) { tripMode.start(trip) },
         MenuItem("Edit trip", Icons.Rounded.Edit) { nav.editTrip(trip.id) }.takeIf { canEdit },
         MenuItem("Share trip", Icons.Rounded.GroupAdd) { nav.tripSharing(trip.id) },
         MenuItem("Change status", Icons.Rounded.Flag) { statusSheet = true }.takeIf { canEdit },

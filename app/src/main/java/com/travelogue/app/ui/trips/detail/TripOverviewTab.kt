@@ -35,6 +35,7 @@ import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.db.entity.DiaryEntryEntity
 import com.travelogue.app.data.db.entity.HotelEntity
 import com.travelogue.app.data.db.entity.TripEntity
+import com.travelogue.app.ui.tripmode.TripModeCard
 import com.travelogue.app.ui.navigation.Nav
 import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.trips.ExpenseLineRow
@@ -76,6 +77,9 @@ fun TripOverviewTab(
                     }
                 }
             }
+            // First on the page for a trip still to come or underway: nobody finds Trip mode otherwise.
+            val tripOver = java.time.LocalDate.now().isAfter(trip.endDate)
+            if (!tripOver) item(key = "trip-mode") { TripModeCard(trip, Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md)) }
             item { BudgetCard(trip, state, onClick = { nav.tripFinance(trip.id) }) }
 
             item {
@@ -102,6 +106,9 @@ fun TripOverviewTab(
                     QuickLink(Icons.Rounded.Collections, "Gallery", "All photos", Travel.colors.accent, Modifier.weight(1f)) { nav.tripGallery(trip.id) }
                 }
             }
+
+            // A trip that is over can still be filled in day by day, but Trip mode no longer leads the page.
+            if (tripOver) item(key = "trip-mode") { TripModeCard(trip, Modifier.padding(horizontal = Space.gutter).padding(top = Space.md)) }
 
             if (state.shared && activity.isNotEmpty()) {
                 item(key = "activity") {

@@ -35,6 +35,7 @@ import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.UseMyLocation
 import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlinx.coroutines.launch
@@ -209,6 +210,7 @@ fun ActivityEditorScreen(nav: Nav, tripId: Long, activityId: Long, dayId: Long) 
                     error = vm.dayError,
                 )
                 FormField("Location", vm.location, { vm.location = it }, placeholder = "Where is it?", leadingIcon = Icons.Rounded.Place)
+                if (canEdit) UseMyLocation({ here -> vm.location = here.headline })
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                     TimeField("Start", vm.startTime, { vm.startTime = it }, Modifier.weight(1f), onClear = { vm.startTime = null })
                     TimeField("End", vm.endTime, { vm.endTime = it }, Modifier.weight(1f), onClear = { vm.endTime = null })

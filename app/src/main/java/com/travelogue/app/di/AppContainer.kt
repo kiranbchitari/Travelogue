@@ -7,7 +7,9 @@ import com.travelogue.app.data.backup.DemoDataSeeder
 import com.travelogue.app.data.db.AppDatabase
 import com.travelogue.app.BuildConfig
 import com.travelogue.app.data.location.PlaceLocator
+import com.travelogue.app.data.location.HereFinder
 import com.travelogue.app.data.location.RoadRoutes
+import com.travelogue.app.data.tripmode.TripMode
 import com.travelogue.app.data.repository.*
 import com.travelogue.app.data.settings.SettingsRepository
 import com.travelogue.app.data.sync.AccountRepository
@@ -62,6 +64,10 @@ class AppContainer(context: Context) {
     val locator: PlaceLocator by lazy {
         PlaceLocator(appContext, database, appScope, isOnline = { network.isOnline() }, canEdit = { sharing.canEdit(it).first() })
     }
+    /** Whether the app is narrowed to one trip, and which. */
+    val tripMode: TripMode by lazy { TripMode(settings, trips, appScope) }
+    /** Where the phone is right now, for checking in to a place. */
+    val here: HereFinder by lazy { HereFinder(appContext) }
     /** Looks up the roads between a route's stops, and keeps them on the phone. */
     val roads: RoadRoutes by lazy {
         RoadRoutes(

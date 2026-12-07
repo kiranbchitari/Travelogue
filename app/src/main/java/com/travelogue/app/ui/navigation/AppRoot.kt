@@ -82,6 +82,8 @@ import com.travelogue.app.ui.settings.ExchangeRatesScreen
 import com.travelogue.app.ui.settings.ManageCategoriesScreen
 import com.travelogue.app.ui.settings.ManageTravellersScreen
 import com.travelogue.app.ui.settings.SettingsScreen
+import com.travelogue.app.data.tripmode.TripModeState
+import com.travelogue.app.ui.tripmode.TripModeScreen
 import com.travelogue.app.ui.trips.TripsScreen
 import com.travelogue.app.ui.trips.detail.TripDetailScreen
 import com.travelogue.app.ui.trips.editor.TripEditorScreen
@@ -123,6 +125,17 @@ private fun SignedInApp() {
     val currentTab = Tabs.firstOrNull { t -> dest?.hierarchy?.any { it.hasRoute(t.route::class) } == true }
     val container = appContainer()
     val link by AppLinks.pending.collectAsStateWithLifecycle()
+    val mode by container.tripMode.state.collectAsStateWithLifecycle()
+    val tripMode = mode is TripModeState.On
+
+    // Turning Trip mode on closes whatever was open, leaving only the trip's page. (Not when the app
+    // merely starts in Trip mode: a form restored half-filled stays open.)
+    var modeBefore by remember { mutableStateOf(mode) }
+    LaunchedEffect(mode) {
+        // Switching from one trip's Trip mode to another's does the same.
+        if (mode is TripModeState.On && modeBefore != TripModeState.Loading && modeBefore != mode) controller.popBackStack<HomeRoute>(inclusive = false)
+        modeBefore = mode
+    }
 
     // The first time anyone signs in on this phone: a chance to add a photo, name and phone number.
     LaunchedEffect(container) {
@@ -162,7 +175,14 @@ private fun SignedInApp() {
             popEnterTransition = { fadeIn(tween(260)) },
             popExitTransition = { fadeOut(tween(200)) + slideOutHorizontally(tween(320)) { it / 10 } },
         ) {
-            composable<HomeRoute>(enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(180)) }) { HomeScreen(nav) }
+            composable<HomeRoute>(enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(180)) }) {
+                // In Trip mode the start of the app is the trip's own page, and there is nothing behind it.
+                when (val m = mode) {
+                    TripModeState.Loading -> Unit
+                    TripModeState.Off -> HomeScreen(nav)
+                    is TripModeState.On -> TripModeScreen(nav, m.tripId)
+                }
+            }
             composable<TripsRoute>(enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(180)) }) { TripsScreen(nav) }
             composable<ExpensesRoute>(enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(180)) }) { ExpensesScreen(nav) }
             composable<MemoriesRoute>(enterTransition = { fadeIn(tween(220)) }, exitTransition = { fadeOut(tween(180)) }) { MemoriesScreen(nav) }
@@ -183,15 +203,15 @@ private fun SignedInApp() {
             composable<ProfileRoute> { ProfileScreen(nav, it.toRoute<ProfileRoute>().setup) }
             composable<NotificationsRoute> { NotificationsScreen(nav) }
 
-            composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId) }
+            composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId, r.day.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay)) }
             composable<ActivityEditorRoute> { val r = it.toRoute<ActivityEditorRoute>(); ActivityEditorScreen(nav, r.tripId, r.activityId, r.dayId) }
-            composable<HotelEditorRoute> { val r = it.toRoute<HotelEditorRoute>(); HotelEditorScreen(nav, r.tripId, r.hotelId) }
+            composable<HotelEditorRoute> { val r = it.toRoute<HotelEditorRoute>(); HotelEditorScreen(nav, r.tripId, r.hotelId, r.day.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay)) }
             composable<HotelDetailRoute> { HotelDetailScreen(nav, it.toRoute<HotelDetailRoute>().hotelId) }
-            composable<PlaceEditorRoute> { val r = it.toRoute<PlaceEditorRoute>(); PlaceEditorScreen(nav, r.tripId, r.placeId) }
+            composable<PlaceEditorRoute> { val r = it.toRoute<PlaceEditorRoute>(); PlaceEditorScreen(nav, r.tripId, r.placeId, r.day.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay)) }
             composable<PlaceDetailRoute> { PlaceDetailScreen(nav, it.toRoute<PlaceDetailRoute>().placeId) }
             composable<BookingEditorRoute> { val r = it.toRoute<BookingEditorRoute>(); BookingEditorScreen(nav, r.tripId, r.bookingId) }
             composable<ContactEditorRoute> { val r = it.toRoute<ContactEditorRoute>(); ContactEditorScreen(nav, r.tripId, r.contactId) }
-            composable<DiaryEditorRoute> { val r = it.toRoute<DiaryEditorRoute>(); DiaryEditorScreen(nav, r.tripId, r.entryId) }
+            composable<DiaryEditorRoute> { val r = it.toRoute<DiaryEditorRoute>(); DiaryEditorScreen(nav, r.tripId, r.entryId, r.day.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay)) }
             composable<DiaryDetailRoute> { DiaryDetailScreen(nav, it.toRoute<DiaryDetailRoute>().entryId) }
             composable<PhotoViewerRoute>(
                 enterTransition = { fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.96f) },
@@ -205,7 +225,7 @@ private fun SignedInApp() {
         }
 
         // Tab screens scroll edge-to-edge; keep the status bar legible over their content.
-        if (currentTab != null) {
+        if (currentTab != null && !tripMode) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -215,15 +235,17 @@ private fun SignedInApp() {
             )
         }
 
+        // Trip mode has no tabs: the bar stays away on every screen until the user leaves it.
+        val showBar = currentTab != null && mode == TripModeState.Off
         AnimatedVisibility(
-            visible = currentTab != null,
+            visible = showBar,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
         ) {
             DockedBottomBar(current = currentTab, onSelect = { nav.tab(it.route) })
         }
-        NavBarIcons(lightIcons = (currentTab != null && Travel.colors.bar.luminance() < 0.5f) || Travel.colors.isDark)
+        NavBarIcons(lightIcons = (showBar && Travel.colors.bar.luminance() < 0.5f) || Travel.colors.isDark)
         BackupHost()
     }
 }

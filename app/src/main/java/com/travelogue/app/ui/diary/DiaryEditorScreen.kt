@@ -38,14 +38,15 @@ import com.travelogue.app.data.db.entity.TripPhotoEntity
 import com.travelogue.app.ui.common.EditedByBanner
 import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.UseMyLocation
 import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
-fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long) {
-    val vm = appViewModel(key = "diary-editor-$tripId-$entryId") { DiaryEditorViewModel(trips, diary, photos, tripId, entryId) }
+fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long, presetDate: java.time.LocalDate? = null) {
+    val vm = appViewModel(key = "diary-editor-$tripId-$entryId-$presetDate") { DiaryEditorViewModel(trips, diary, photos, tripId, entryId, presetDate) }
     val context = LocalContext.current
     val savedPhotos by vm.savedPhotos.collectAsStateWithLifecycle()
     val suggestions by vm.tagSuggestions.collectAsStateWithLifecycle()
@@ -117,6 +118,7 @@ fun DiaryEditorScreen(nav: Nav, tripId: Long, entryId: Long) {
                 placeholder = "A café, a beach, a mountain pass…", leadingIcon = Icons.Rounded.Place,
                 capitalization = KeyboardCapitalization.Words,
             )
+            if (canEdit) UseMyLocation({ here -> vm.updateLocation(here.headline) })
 
             Column {
                 Text("How did it feel?", style = Travel.type.label, color = Travel.colors.inkSoft, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))

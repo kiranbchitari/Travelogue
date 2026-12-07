@@ -44,6 +44,11 @@ class PlaceLocator(
     /** Places already tried this session, by what was tried, so a miss isn't looked up again on every visit. */
     private val tried: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
+    /** Lets a place be looked up afresh: its position was cleared on purpose ("Find it again"). */
+    fun forget(placeId: Long) {
+        synchronized(tried) { tried.removeAll { it.startsWith("$placeId|") } }
+    }
+
     /** Finds and saves the position of every place of the trip that has none. Returns at once; work goes on behind. */
     fun fillMissing(tripId: Long) {
         scope.launch(Dispatchers.IO) {

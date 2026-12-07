@@ -78,15 +78,16 @@ class Nav(val controller: NavHostController) {
         popUpTo<TripEditorRoute> { inclusive = true }
     }
 
-    fun expenseEditor(tripId: Long, expenseId: Long = 0) = go(ExpenseEditorRoute(tripId, expenseId))
+    /** [day] sets the date of a new expense, diary entry, place or hotel stay (Trip mode, when looking at another day). */
+    fun expenseEditor(tripId: Long, expenseId: Long = 0, day: LocalDate? = null) = go(ExpenseEditorRoute(tripId, expenseId, day?.toEpochDay() ?: 0))
     fun activityEditor(tripId: Long, activityId: Long = 0, dayId: Long = 0) = go(ActivityEditorRoute(tripId, activityId, dayId))
-    fun hotelEditor(tripId: Long, hotelId: Long = 0) = go(HotelEditorRoute(tripId, hotelId))
+    fun hotelEditor(tripId: Long, hotelId: Long = 0, day: LocalDate? = null) = go(HotelEditorRoute(tripId, hotelId, day?.toEpochDay() ?: 0))
     fun hotel(hotelId: Long) = go(HotelDetailRoute(hotelId))
-    fun placeEditor(tripId: Long, placeId: Long = 0) = go(PlaceEditorRoute(tripId, placeId))
+    fun placeEditor(tripId: Long, placeId: Long = 0, day: LocalDate? = null) = go(PlaceEditorRoute(tripId, placeId, day?.toEpochDay() ?: 0))
     fun place(placeId: Long) = go(PlaceDetailRoute(placeId))
     fun bookingEditor(tripId: Long, bookingId: Long = 0) = go(BookingEditorRoute(tripId, bookingId))
     fun contactEditor(tripId: Long, contactId: Long = 0) = go(ContactEditorRoute(tripId, contactId))
-    fun diaryEditor(tripId: Long, entryId: Long = 0) = go(DiaryEditorRoute(tripId, entryId))
+    fun diaryEditor(tripId: Long, entryId: Long = 0, day: LocalDate? = null) = go(DiaryEditorRoute(tripId, entryId, day?.toEpochDay() ?: 0))
     fun diaryEntry(entryId: Long) = go(DiaryDetailRoute(entryId))
     fun photo(tripId: Long, photoId: Long, favouritesOnly: Boolean = false) = go(PhotoViewerRoute(tripId, photoId, favouritesOnly))
 

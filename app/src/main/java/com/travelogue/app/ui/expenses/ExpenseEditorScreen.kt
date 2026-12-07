@@ -39,13 +39,14 @@ import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.UseMyLocation
 import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 import kotlin.math.abs
 
 @Composable
-fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long) {
-    val vm = appViewModel(key = "expense-editor-$tripId-$expenseId") { ExpenseEditorViewModel(trips, expenses, tripId, expenseId) }
+fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long, presetDate: java.time.LocalDate? = null) {
+    val vm = appViewModel(key = "expense-editor-$tripId-$expenseId-$presetDate") { ExpenseEditorViewModel(trips, expenses, tripId, expenseId, presetDate) }
     val context = LocalContext.current
     val categories by vm.categories.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
@@ -126,6 +127,7 @@ fun ExpenseEditorScreen(nav: Nav, tripId: Long, expenseId: Long) {
                     leadingIcon = Icons.Rounded.Place,
                     capitalization = KeyboardCapitalization.Words,
                 )
+                if (canEdit) UseMyLocation({ here -> vm.location = here.headline })
             }
 
             FormSection("Payment") {

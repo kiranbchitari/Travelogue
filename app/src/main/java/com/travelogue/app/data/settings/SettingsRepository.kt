@@ -61,6 +61,8 @@ class SettingsRepository(private val context: Context) {
         val wifiOnlyPhotos = booleanPreferencesKey("wifi_only_photos")
         val notifyTripChanges = booleanPreferencesKey("notify_trip_changes")
         val profileSetupShown = booleanPreferencesKey("profile_setup_shown")
+        val tripModeTrip = stringPreferencesKey("trip_mode_trip")
+        val tripModeDeclined = stringPreferencesKey("trip_mode_declined")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
@@ -108,6 +110,20 @@ class SettingsRepository(private val context: Context) {
     suspend fun setWifiOnlyPhotos(v: Boolean) { context.dataStore.edit { it[Keys.wifiOnlyPhotos] = v } }
     suspend fun setNotifyTripChanges(v: Boolean) { context.dataStore.edit { it[Keys.notifyTripChanges] = v } }
     suspend fun setProfileSetupShown(v: Boolean) { context.dataStore.edit { it[Keys.profileSetupShown] = v } }
+
+    /** The trip (by uuid) this phone is in Trip mode for, or null when the whole app shows. */
+    val tripModeTrip: Flow<String?> = context.dataStore.data.map { p -> p[Keys.tripModeTrip]?.takeIf { it.isNotBlank() } }.distinctUntilChanged()
+
+    suspend fun setTripModeTrip(uuid: String?) {
+        context.dataStore.edit { p -> if (uuid.isNullOrBlank()) p.remove(Keys.tripModeTrip) else p[Keys.tripModeTrip] = uuid }
+    }
+
+    /** Trips (by uuid) whose "Start Trip mode" offer on Home was answered, so it is not made again. */
+    val tripModeDeclined: Flow<Set<String>> = context.dataStore.data.map { p -> decodeDeclined(p[Keys.tripModeDeclined]) }.distinctUntilChanged()
+
+    suspend fun declineTripMode(uuid: String) {
+        context.dataStore.edit { p -> p[Keys.tripModeDeclined] = encodeDeclined(decodeDeclined(p[Keys.tripModeDeclined]) + uuid) }
+    }
     /** Ids of travellers that loading the sample trips created (as opposed to ones that already existed). */
     suspend fun demoTravellerIds(): List<Long> =
         context.dataStore.data.first()[Keys.demoTravellers].orEmpty().split(',').mapNotNull { it.toLongOrNull() }
@@ -156,6 +172,13 @@ class SettingsRepository(private val context: Context) {
     }
 
     companion object {
+        /** Uuids separated by commas. Only the most recent are kept: an offer is made once, when a trip starts. */
+        fun encodeDeclined(uuids: Set<String>): String = uuids.filter { it.isNotBlank() }.takeLast(MAX_DECLINED).joinToString(",")
+
+        fun decodeDeclined(raw: String?): Set<String> = raw.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toCollection(LinkedHashSet())
+
+        private const val MAX_DECLINED = 60
+
         /** ISO weekday numbers, Monday = 1: "6,7". An empty string means no weekly day off at all. */
         fun encodeWeekdays(days: Set<DayOfWeek>): String = days.map { it.value }.sorted().joinToString(",")
 

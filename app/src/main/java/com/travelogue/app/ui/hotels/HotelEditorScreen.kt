@@ -28,15 +28,16 @@ import com.travelogue.app.data.db.entity.PaymentStatus
 import com.travelogue.app.ui.common.EditedByBanner
 import com.travelogue.app.ui.common.ViewOnlyBanner
 import com.travelogue.app.ui.common.rememberCanEdit
+import com.travelogue.app.ui.common.UseMyLocation
 import com.travelogue.app.ui.common.SharedTables
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.rememberLastEdit
 import com.travelogue.app.ui.navigation.Nav
 
 @Composable
-fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long) {
-    val vm = appViewModel(key = "hotel-editor-$tripId-$hotelId") {
-        HotelEditorViewModel(trips, journal, photos, expenses, tripId, hotelId)
+fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long, presetDate: java.time.LocalDate? = null) {
+    val vm = appViewModel(key = "hotel-editor-$tripId-$hotelId-$presetDate") {
+        HotelEditorViewModel(trips, journal, photos, expenses, tripId, hotelId, presetDate)
     }
     val saved by vm.savedPhotos.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -70,6 +71,7 @@ fun HotelEditorScreen(nav: Nav, tripId: Long, hotelId: Long) {
                 FormField("Hotel name", vm.name, { vm.name = it }, placeholder = "e.g. The Elgin, Darjeeling", error = vm.nameError,
                     leadingIcon = Icons.Rounded.Hotel, capitalization = KeyboardCapitalization.Words)
                 FormField("Address", vm.address, { vm.address = it }, placeholder = "Street, area, city", leadingIcon = Icons.Rounded.Place, singleLine = false)
+                if (canEdit) UseMyLocation({ here -> if (here.fullAddress.isNotBlank() || vm.address.isBlank()) vm.address = here.addressLine })
                 FormField("Contact number", vm.phone, { vm.phone = it }, placeholder = "+91 …", keyboardType = KeyboardType.Phone, leadingIcon = Icons.Rounded.Call)
             }
 

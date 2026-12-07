@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- "Priya added 4 photos to Goa trip" (asked for only when someone shares a trip). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Checking in to where you are (Trip mode). Asked for only when a check-in is opened. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".TravelogueApp"

@@ -16,6 +16,7 @@ import androidx.lifecycle.viewModelScope
 import com.travelogue.app.core.util.Intents
 import com.travelogue.app.core.util.toAmountOrNull
 import com.travelogue.app.data.location.PlaceLocator
+import com.travelogue.app.data.location.Here
 import com.travelogue.app.data.db.entity.PhotoOwner
 import com.travelogue.app.data.db.entity.PlaceCategory
 import com.travelogue.app.data.db.entity.PlaceEntity
@@ -157,6 +158,8 @@ class PlaceEditorViewModel(
     private val locator: PlaceLocator,
     val tripId: Long,
     val placeId: Long,
+    /** The visit date a new place starts with; null picks today, or the trip's first day outside the trip. */
+    private val presetDate: LocalDate? = null,
 ) : ViewModel(), DraftHolder {
     val isNew = placeId == 0L
     var form by mutableStateOf(PlaceForm())
@@ -203,13 +206,15 @@ class PlaceEditorViewModel(
                     today.isBefore(trip.startDate) || today.isAfter(trip.endDate) -> trip.startDate
                     else -> today
                 }
-                form = form.copy(visitDate = date)
+                form = form.copy(visitDate = presetDate ?: date)
             } else {
                 journal.getPlace(placeId)?.let { p ->
                     original = p
+                    // Half a position is no position: there is no field left to complete it in.
+                    val pinned = p.latitude != null && p.longitude != null
                     form = PlaceForm(
                         name = p.name, address = p.address, mapsUrl = p.mapsUrl,
-                        latitude = p.latitude?.toString().orEmpty(), longitude = p.longitude?.toString().orEmpty(),
+                        latitude = p.latitude?.takeIf { pinned }?.toString().orEmpty(), longitude = p.longitude?.takeIf { pinned }?.toString().orEmpty(),
                         category = p.category, visitDate = p.visitDate, description = p.description, rating = p.rating, notes = p.notes,
                     )
                 }
@@ -222,6 +227,16 @@ class PlaceEditorViewModel(
     val errors: PlaceErrors get() = if (showErrors) form.validate() else PlaceErrors()
 
     fun update(transform: PlaceForm.() -> PlaceForm) { form = form.transform() }
+
+    /** "Use my current location": the address where the phone is, and that exact spot for the map. */
+    fun usePosition(here: Here) {
+        form = form.copy(
+            // With no address to be had, what was typed stays: the spot on the map is still set.
+            address = here.fullAddress.ifBlank { form.address },
+            latitude = String.format(java.util.Locale.US, "%.6f", here.point.latitude),
+            longitude = String.format(java.util.Locale.US, "%.6f", here.point.longitude),
+        )
+    }
 
     fun addPhotos(uris: List<Uri>) { uris.forEach { if (it !in pending) pending.add(it) } }
     fun removePending(uri: Uri) { pending.remove(uri) }
@@ -252,7 +267,9 @@ class PlaceEditorViewModel(
                     notes = f.notes.trim(),
                 )
                 journal.savePlace(row, pending.toList())
-                // No coordinates typed: find the place from its link or name, behind the scenes.
+                // No position: find the place from its link or name, behind the scenes. One whose
+                // position was cleared here is looked up again even if it was tried before.
+                if (original?.latitude != null && row.latitude == null) locator.forget(placeId)
                 locator.fillMissing(tripId)
                 removedSaved.value.forEach { photoRepo.delete(it) }
                 pending.clear()

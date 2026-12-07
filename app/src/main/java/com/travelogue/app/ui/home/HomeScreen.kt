@@ -58,6 +58,7 @@ import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.navigation.TripsRoute
 import com.travelogue.app.ui.status.SyncRefreshBox
 import com.travelogue.app.ui.status.SyncStatusLine
+import com.travelogue.app.ui.tripmode.TripModeOffer
 import com.travelogue.app.ui.trips.MemoryTile
 import com.travelogue.app.ui.trips.NewPhotoTag
 import com.travelogue.app.ui.trips.PhotoTag
@@ -99,6 +100,8 @@ fun HomeScreen(nav: Nav) {
                 NoticeCard(n, onDismiss = { vm.dismissNotice(n.id) }, Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
             }
             item { InvitationsCard(Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md)) }
+            // While a trip is underway: one offer to show only that trip.
+            item(key = "trip-mode") { TripModeOffer(Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md)) }
 
             if (!s.hasTrips) {
                 item { FirstTrip(heroHeight, onCreate = nav::newTrip) }
