@@ -2,6 +2,7 @@ package com.travelogue.app.ui.bookings
 
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
@@ -59,6 +61,7 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
     val canEdit = rememberCanEdit(tripId)
     val pickDocs = rememberDocumentPicker(vm::addAttachments)
     val pickImages = rememberImagePicker(true, vm::addAttachments)
+    val takePhoto = rememberCameraCapture { vm.addAttachments(listOf(it)) }
 
     LaunchedEffect(vm) { vm.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     LaunchedEffect(vm.finished) { if (vm.finished) nav.back() }
@@ -157,12 +160,13 @@ fun BookingEditorScreen(nav: Nav, tripId: Long, bookingId: Long) {
 
             FormSection("Tickets & confirmations") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    SecondaryButton("PDF or file", pickDocs, Modifier.weight(1f), icon = Icons.Rounded.UploadFile)
-                    SecondaryButton("Screenshot", pickImages, Modifier.weight(1f), icon = Icons.Rounded.AddPhotoAlternate)
+                    AttachOption(Icons.Rounded.PhotoCamera, "Camera", takePhoto, Modifier.weight(1f))
+                    AttachOption(Icons.Rounded.AddPhotoAlternate, "Gallery", pickImages, Modifier.weight(1f))
+                    AttachOption(Icons.Rounded.UploadFile, "PDF or file", pickDocs, Modifier.weight(1f))
                 }
                 if (saved.isEmpty() && vm.pending.isEmpty()) {
                     Text(
-                        "Attach e-tickets, boarding passes or confirmation screenshots. They're copied into the app so they work offline.",
+                        "Take a photo of a paper ticket, or attach e-tickets, boarding passes and confirmation screenshots. They're copied into the app so they work offline.",
                         style = Travel.type.bodySmall,
                         color = Travel.colors.inkFaint,
                         modifier = Modifier.padding(horizontal = 4.dp),
@@ -215,6 +219,25 @@ private fun iconFor(mime: String): ImageVector = when {
     mime == "application/pdf" -> Icons.Rounded.PictureAsPdf
     mime.startsWith("image/") -> Icons.Rounded.Image
     else -> Icons.Rounded.Description
+}
+
+/** One of the ways to add an attachment: an icon over a short label, so three fit side by side. */
+@Composable
+private fun AttachOption(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Travel.colors
+    Column(
+        modifier
+            .clip(Shapes.md)
+            .background(c.card)
+            .border(1.dp, c.line, Shapes.md)
+            .clickable(onClick = onClick)
+            .padding(vertical = Space.md, horizontal = Space.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = c.accent, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = Travel.type.label, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable

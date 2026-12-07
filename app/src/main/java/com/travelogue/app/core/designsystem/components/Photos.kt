@@ -217,13 +217,26 @@ fun rememberCameraCapture(onCaptured: (Uri) -> Unit): () -> Unit {
     }
     return {
         val dir = File(context.cacheDir, "camera").apply { mkdirs() }
-        val file = File(dir, "${UUID.randomUUID()}.jpg")
+        val file = File(dir, cameraFileName(java.time.LocalDateTime.now()) { File(dir, it).exists() })
         val uri = com.travelogue.app.core.util.Intents.fileUri(context, file)
         pending = uri
         runCatching { launcher.launch(uri) }.onFailure {
             android.widget.Toast.makeText(context, "No camera app available", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+/**
+ * The file name for a picture taken at [now]: "Photo 7 Dec 10.45.jpg". It is what an attachment made
+ * with the camera is called, so it has to read well. [taken] says whether a name is already in use;
+ * a second picture in the same minute becomes "Photo 7 Dec 10.45 (2).jpg".
+ */
+internal fun cameraFileName(now: java.time.LocalDateTime, taken: (String) -> Boolean): String {
+    val base = "Photo " + now.format(java.time.format.DateTimeFormatter.ofPattern("d MMM HH.mm", java.util.Locale.ENGLISH))
+    var name = "$base.jpg"
+    var n = 2
+    while (taken(name)) name = "$base (${n++}).jpg"
+    return name
 }
 
 /**

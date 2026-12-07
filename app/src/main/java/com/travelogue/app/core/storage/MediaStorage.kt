@@ -58,7 +58,12 @@ class MediaStorage(private val context: Context) {
         }
     }
 
-    /** Copies any document (PDF, image, etc.) byte-for-byte. */
+    /**
+     * Copies a document into app storage. PDFs, screenshots and other files are kept byte for byte.
+     * A photo (JPEG or HEIC, what a camera or the gallery gives) is scaled down and re-encoded like
+     * [importImage] when that makes it clearly smaller: a phone camera's 5-12 MB picture of a ticket
+     * reads just as well at a tenth of the size.
+     */
     suspend fun importDocument(uri: Uri, tripUuid: String, folder: String = "documents"): StoredDocument = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri) ?: "application/octet-stream"
@@ -66,6 +71,12 @@ class MediaStorage(private val context: Context) {
         val size = estimateSize(uri)
         if (size > MAX_DOCUMENT_BYTES) throw IOException("File is larger than 50 MB")
         ensureSpace(size)
+        val dir = File(tripDir(tripUuid), folder).apply { mkdirs() }
+        if (isLargePhoto(mime, size)) {
+            compressedPhoto(uri, dir, size)?.let { file ->
+                return@withContext StoredDocument(relative(file), jpegName(name), "image/jpeg", file.length())
+            }
+        }
         // Display names are free text ("E-Ticket 21.11", "Invoice No. 4521"), so whatever follows the
         // last dot is only trusted when it is a real, known extension. Otherwise fall back to the MIME
         // type. A bad extension here would make the trip's own export impossible to import again.
@@ -74,11 +85,32 @@ class MediaStorage(private val context: Context) {
         val ext = name.substringAfterLast('.', "").lowercase().takeIf { it.matches(safe) && mimes.hasExtension(it) }
             ?: mimes.getExtensionFromMimeType(mime)?.lowercase()?.takeIf { it.matches(safe) }
             ?: "bin"
-        val dir = File(tripDir(tripUuid), folder).apply { mkdirs() }
         val target = File(dir, "${UUID.randomUUID()}.$ext")
         writeOrDelete(target) {
             copyRaw(uri, target)
             StoredDocument(relative(target), name, mime, target.length())
+        }
+    }
+
+    /**
+     * The photo at [uri] as a smaller JPEG in [dir], or null when it can't be read as a picture or
+     * re-encoding doesn't save at least [MIN_PHOTO_SAVING]; the caller then keeps the original.
+     * Not attempted below API 28, where the decoder ignores the camera's rotation and a ticket could
+     * end up saved sideways.
+     */
+    private fun compressedPhoto(uri: Uri, dir: File, originalSize: Long): File? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        val bitmap = decodeScaled(uri) ?: return null
+        val target = File(dir, "${UUID.randomUUID()}.jpg")
+        return writeOrDelete(target) {
+            target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }
+            bitmap.recycle()
+            if (target.length() > originalSize * (1 - MIN_PHOTO_SAVING)) {
+                target.delete()
+                null
+            } else {
+                target
+            }
         }
     }
 
@@ -216,6 +248,26 @@ class MediaStorage(private val context: Context) {
         const val MIN_FREE_BYTES = 30L * 1024 * 1024
         const val MAX_DOCUMENT_BYTES = 50L * 1024 * 1024
         val IMAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "gif")
+
+        /** A photo attached as a document is only re-encoded above this size; smaller ones are fine as they are. */
+        const val PHOTO_COMPRESS_ABOVE_BYTES = 512L * 1024
+        /** Re-encoding a photo has to save at least this share of it, or the original is kept. */
+        const val MIN_PHOTO_SAVING = 0.10
+        private val PHOTO_MIMES = setOf("image/jpeg", "image/jpg", "image/heic", "image/heif")
+
+        /** Whether a document of this type and size is a photo worth shrinking. Screenshots (PNG, WebP) never are. */
+        fun isLargePhoto(mime: String, sizeBytes: Long): Boolean =
+            mime.lowercase() in PHOTO_MIMES && sizeBytes > PHOTO_COMPRESS_ABOVE_BYTES
+
+        /** [name] as the name of a JPEG: "IMG_2041.HEIC" becomes "IMG_2041.jpg"; a JPEG's own name is kept. */
+        fun jpegName(name: String): String {
+            val ext = name.substringAfterLast('.', "").lowercase()
+            return when {
+                ext == "jpg" || ext == "jpeg" -> name
+                ext == "heic" || ext == "heif" -> name.substringBeforeLast('.') + ".jpg"
+                else -> "$name.jpg"
+            }
+        }
     }
 }
 
