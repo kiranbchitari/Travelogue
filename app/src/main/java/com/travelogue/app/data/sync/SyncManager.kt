@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -125,6 +126,13 @@ class SyncManager(
     private suspend fun runSync(uid: String): Result<Unit> = mutex.withLock {
         _status.update { it.copy(syncing = true) }
         val result = runCatching { engine.sync(uid) }
+        // The caller went away (pull-to-refresh on a screen that closed): not a failed sync. Finish
+        // it in the background instead of reporting the cancellation as an error.
+        (result.exceptionOrNull() as? CancellationException)?.let {
+            _status.update { st -> st.copy(syncing = false) }
+            requestSync()
+            throw it
+        }
         _status.update {
             it.copy(
                 syncing = false,

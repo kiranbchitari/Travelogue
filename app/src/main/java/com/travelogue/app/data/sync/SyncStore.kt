@@ -185,6 +185,12 @@ data class MediaPathRow(val tripUuid: String, val path: String)
 /**
  * SQLite triggers that record every local change in [SyncRow]. They stay quiet while the sync engine
  * applies changes from the server (sync_state 'applying' = '1'), so remote edits are not echoed back.
+ *
+ * None of them may use `INSERT OR IGNORE`: inside a trigger SQLite replaces that with the conflict
+ * policy of the statement that fired it. Room's `@Update` is `UPDATE OR ABORT`, which turned the
+ * "ignore" into a UNIQUE failure on every edit of a row already tracked, and `INSERT OR REPLACE`
+ * turned it into a replace that wiped the row's server id. `WHERE NOT EXISTS` has no conflict to
+ * resolve, so it behaves the same under any of them.
  */
 object SyncTriggers {
 
@@ -229,7 +235,8 @@ object SyncTriggers {
             db.execSQL("DROP TRIGGER IF EXISTS sync_${table}_upd")
             db.execSQL("DROP TRIGGER IF EXISTS sync_${table}_del")
             val touch = { r: String ->
-                "INSERT OR IGNORE INTO sync_rows (tbl, localKey, tripId, dirty, deleted, version) VALUES ('$table', ${key(r)}, ${trip(r)}, 1, 0, 0); " +
+                "INSERT INTO sync_rows (tbl, localKey, tripId, dirty, deleted, version) SELECT '$table', ${key(r)}, ${trip(r)}, 1, 0, 0 " +
+                    "WHERE NOT EXISTS (SELECT 1 FROM sync_rows WHERE tbl = '$table' AND localKey = ${key(r)}); " +
                     "UPDATE sync_rows SET dirty = 1, deleted = 0, version = version + 1, tripId = COALESCE(${trip(r)}, tripId) " +
                     "WHERE tbl = '$table' AND localKey = ${key(r)};"
             }
@@ -246,17 +253,19 @@ object SyncTriggers {
             )
         }
         fileColumns.forEach { (table, column, trip) ->
+            val forget = "INSERT INTO sync_file_deletes (path, tripId) SELECT OLD.$column, $trip " +
+                "WHERE NOT EXISTS (SELECT 1 FROM sync_file_deletes WHERE path = OLD.$column);"
             db.execSQL("DROP TRIGGER IF EXISTS syncfile_${table}_${column}_upd")
             db.execSQL("DROP TRIGGER IF EXISTS syncfile_${table}_${column}_del")
             db.execSQL(
                 "CREATE TRIGGER syncfile_${table}_${column}_upd AFTER UPDATE OF $column ON `$table` " +
                     "WHEN $QUIET AND OLD.$column IS NOT NULL AND (NEW.$column IS NULL OR NEW.$column != OLD.$column) BEGIN " +
-                    "INSERT OR IGNORE INTO sync_file_deletes (path, tripId) VALUES (OLD.$column, $trip); END",
+                    "$forget END",
             )
             db.execSQL(
                 "CREATE TRIGGER syncfile_${table}_${column}_del AFTER DELETE ON `$table` " +
                     "WHEN $QUIET AND OLD.$column IS NOT NULL BEGIN " +
-                    "INSERT OR IGNORE INTO sync_file_deletes (path, tripId) VALUES (OLD.$column, $trip); END",
+                    "$forget END",
             )
         }
     }

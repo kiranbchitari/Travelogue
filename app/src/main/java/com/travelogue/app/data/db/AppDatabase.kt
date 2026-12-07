@@ -27,7 +27,7 @@ import com.travelogue.app.data.sync.SyncTriggers
         HolidayEntity::class,
         SyncRow::class, SyncAlias::class, SyncFile::class, SyncFileDelete::class, SyncState::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -88,6 +88,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Rebuilds the sync triggers. The first ones failed every `@Update` of a tracked row and lost
+         * a row's server id on `INSERT OR REPLACE` (see [SyncTriggers]). No table changes.
+         */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) = SyncTriggers.create(db)
+        }
+
         private fun createSyncTables(db: SupportSQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE IF NOT EXISTS `sync_rows` (`tbl` TEXT NOT NULL, `localKey` TEXT NOT NULL, `remoteId` TEXT, " +
@@ -110,7 +118,7 @@ abstract class AppDatabase : RoomDatabase() {
          * memories on an app update is not acceptable. Add each new Migration(n, n+1) here and bump
          * the database version; the exported schemas in app/schemas let them be tested.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
