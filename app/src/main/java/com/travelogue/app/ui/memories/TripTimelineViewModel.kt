@@ -74,6 +74,12 @@ internal fun List<ItineraryActivityEntity>.happened(): List<ItineraryActivityEnt
 internal fun hasHappened(date: LocalDate?, today: LocalDate, tripStart: LocalDate): Boolean =
     !(date ?: tripStart).isAfter(today)
 
+/**
+ * Whether the place has been visited by [today]: it has a visit date and that day has come. A place
+ * with no visit date is one still to see, so it stays in the Places list and out of the story.
+ */
+internal fun PlaceEntity.visitedBy(today: LocalDate): Boolean = visitDate != null && !visitDate.isAfter(today)
+
 data class StoryDay(val date: LocalDate?, val dayNumber: Int?, val events: List<StoryEvent>)
 
 data class TimelineState(
@@ -131,9 +137,10 @@ class TripTimelineViewModel(
         fun ownerPhotos(o: PhotoOwner, id: Long) = photosByOwner[o to id].orEmpty()
 
         a.entries.forEach { add(it.dateTime.toLocalDate(), StoryEvent.Diary(it, ownerPhotos(PhotoOwner.DIARY, it.id), tags[it.id].orEmpty())) }
-        a.places.forEach { add(it.visitDate, StoryEvent.Place(it, ownerPhotos(PhotoOwner.PLACE, it.id))) }
-        // Stays and journeys join the story on their day, not before: a flight next month is still a plan.
+        // Places, stays and journeys join the story on their day, not before: a flight next month is still a plan.
         val today = LocalDate.now()
+        val visited = a.places.filter { it.visitedBy(today) }
+        visited.forEach { add(it.visitDate, StoryEvent.Place(it, ownerPhotos(PhotoOwner.PLACE, it.id))) }
         a.hotels.forEach { h ->
             if (hasHappened(h.checkIn, today, trip.startDate)) add(h.checkIn, StoryEvent.CheckIn(h, ownerPhotos(PhotoOwner.HOTEL, h.id)))
             if (h.checkOut.isAfter(h.checkIn) && hasHappened(h.checkOut, today, trip.startDate)) add(h.checkOut, StoryEvent.CheckOut(h))
@@ -168,7 +175,7 @@ class TripTimelineViewModel(
             days = days,
             photoCount = b.photos.size,
             entryCount = a.entries.size,
-            placeCount = a.places.size,
+            placeCount = visited.size,
             loaded = true,
         )
     }
