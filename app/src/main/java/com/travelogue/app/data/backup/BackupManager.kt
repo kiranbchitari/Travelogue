@@ -733,9 +733,18 @@ class BackupManager(
     // Maintenance
     // =========================================================================================
 
-    /** Deletes every trip, record, photo, document and preference, then restores default categories. */
+    /**
+     * Deletes every trip, record, photo, document and preference on this phone, then restores default
+     * categories. Only for a phone nobody is signed in on: it forgets what was synced too, so signed
+     * in, the next sync would bring the account straight back (see CollaborationRepository.deleteEverything).
+     */
     suspend fun clearAllData() = withContext(Dispatchers.IO) {
         db.clearAllTables()
+        resetPhone()
+    }
+
+    /** What "delete everything" does besides the records: files, cache and preferences back to new. */
+    suspend fun resetPhone() = withContext(Dispatchers.IO) {
         media.deleteAllMedia()
         context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
         settings.clear()

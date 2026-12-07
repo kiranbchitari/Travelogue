@@ -276,6 +276,26 @@ class CollaborationRepository(
     }
 
     /**
+     * Deletes everything on this phone and, through the next sync, in the signed-in account. The
+     * user stays signed in. Every row is deleted the way a single delete is, so each one is recorded
+     * and sync removes it from the account: the user's own trips go for everyone they were shared
+     * with, and a trip someone else owns is left, not deleted (the engine does that for any trip
+     * removed here). Works offline; the account catches up when the phone is back online.
+     *
+     * Wiping the tables instead would not do: with nothing recorded as deleted, the next sync
+     * downloads the whole account again.
+     */
+    suspend fun deleteEverything() {
+        db.withTransaction {
+            val sql = db.openHelper.writableDatabase
+            // Trips take their expenses, plans, photos and documents with them (cascade).
+            listOf("trips", "travellers", "expense_categories", "holidays", "tags").forEach { sql.execSQL("DELETE FROM `$it`") }
+        }
+        media.deleteAllMedia()
+        sync.requestSync()
+    }
+
+    /**
      * Deletes the signed-in account: the files of trips they own, then (by cascade on the server) those
      * trips, their memberships and their own rows. Trips stay on this phone. Required by Google Play.
      */

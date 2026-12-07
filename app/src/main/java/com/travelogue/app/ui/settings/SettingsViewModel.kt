@@ -58,7 +58,7 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
         _busy.value = "Creating sample trips…"
         runCatching { c.demo.seed() }
             .onSuccess { _message.tryEmit("Sample trips added. Delete them any time from here.") }
-            .onFailure { _message.tryEmit("Couldn't create sample data: ${it.message}") }
+            .onFailure { android.util.Log.w("Travelogue", "sample trips", it); _message.tryEmit("Couldn't create sample data: ${it.message}") }
         _busy.value = null
         refreshUsage()
     }
@@ -71,11 +71,23 @@ class SettingsViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun clearAll() = viewModelScope.launch {
-        _busy.value = "Clearing all data…"
-        // Signed out first, or the next sync would bring the synced trips straight back.
-        runCatching { if (c.accounts.currentUserId != null) c.accounts.signOut(); c.backup.clearAllData() }
-            .onSuccess { _message.tryEmit("All data cleared.") }
-            .onFailure { _message.tryEmit("Couldn't clear data: ${it.message}") }
+        _busy.value = "Deleting everything…"
+        runCatching {
+            // Signed in, the account is emptied too; just wiping the phone would let sync refill it.
+            if (c.accounts.currentUserId != null) {
+                c.sharing.deleteEverything()
+                c.backup.resetPhone()
+                // Still the same signed-in person: don't walk them through profile setup again.
+                c.settings.setProfileSetupShown(true)
+            } else {
+                c.backup.clearAllData()
+            }
+        }
+            .onSuccess { _message.tryEmit("Everything is deleted.") }
+            .onFailure {
+                android.util.Log.w("Travelogue", "delete everything", it)
+                _message.tryEmit("Couldn't delete everything: ${it.message}")
+            }
         _busy.value = null
         refreshUsage()
     }

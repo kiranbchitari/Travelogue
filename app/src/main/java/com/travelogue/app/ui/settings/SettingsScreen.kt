@@ -175,7 +175,7 @@ fun SettingsScreen(nav: Nav) {
 
         item {
             SettingsGroup("Danger zone") {
-                ActionRow(Icons.Rounded.DeleteForever, "Clear all app data", "Permanently delete every trip, photo and setting", Travel.colors.danger) { confirmClear = true }
+                ActionRow(Icons.Rounded.DeleteForever, "Delete everything", "Every trip, photo and setting, here and in your account", Travel.colors.danger) { confirmClear = true }
             }
         }
 
@@ -489,11 +489,11 @@ private fun ClearDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         containerColor = Travel.colors.cardHigh,
         shape = Shapes.lg,
         icon = { IconBadge(Icons.Rounded.DeleteForever, Travel.colors.danger, size = 52.dp, iconSize = 26.dp) },
-        title = { Text("Clear all data?", style = Travel.type.title, color = Travel.colors.ink) },
+        title = { Text("Delete everything?", style = Travel.type.title, color = Travel.colors.ink) },
         text = {
             Column {
                 Text(
-                    "Every trip, expense, diary entry, photo and document will be permanently deleted from this device. This cannot be undone. Consider exporting a backup first. If you're signed in, you'll be signed out; trips already synced stay in your account.",
+                    "Every trip, expense, diary entry, photo and document will be permanently deleted from this phone and from your account. Trips you shared are deleted for the people on them too. Trips others shared with you stay theirs; you just leave them. This cannot be undone. Consider exporting a backup first.",
                     style = Travel.type.body, color = Travel.colors.inkSoft,
                 )
                 Spacer(Modifier.height(Space.lg))
