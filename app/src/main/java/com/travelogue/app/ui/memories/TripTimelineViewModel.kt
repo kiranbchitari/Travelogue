@@ -67,6 +67,13 @@ sealed interface StoryEvent {
 internal fun List<ItineraryActivityEntity>.happened(): List<ItineraryActivityEntity> =
     filter { it.status == ActivityStatus.COMPLETED }
 
+/**
+ * Whether a hotel stay or booking dated [date] has happened by [today], and so belongs in the story.
+ * One with no date can't be placed on a day, so it counts once the trip itself has begun.
+ */
+internal fun hasHappened(date: LocalDate?, today: LocalDate, tripStart: LocalDate): Boolean =
+    !(date ?: tripStart).isAfter(today)
+
 data class StoryDay(val date: LocalDate?, val dayNumber: Int?, val events: List<StoryEvent>)
 
 data class TimelineState(
@@ -125,13 +132,18 @@ class TripTimelineViewModel(
 
         a.entries.forEach { add(it.dateTime.toLocalDate(), StoryEvent.Diary(it, ownerPhotos(PhotoOwner.DIARY, it.id), tags[it.id].orEmpty())) }
         a.places.forEach { add(it.visitDate, StoryEvent.Place(it, ownerPhotos(PhotoOwner.PLACE, it.id))) }
+        // Stays and journeys join the story on their day, not before: a flight next month is still a plan.
+        val today = LocalDate.now()
         a.hotels.forEach { h ->
-            add(h.checkIn, StoryEvent.CheckIn(h, ownerPhotos(PhotoOwner.HOTEL, h.id)))
-            if (h.checkOut.isAfter(h.checkIn)) add(h.checkOut, StoryEvent.CheckOut(h))
+            if (hasHappened(h.checkIn, today, trip.startDate)) add(h.checkIn, StoryEvent.CheckIn(h, ownerPhotos(PhotoOwner.HOTEL, h.id)))
+            if (h.checkOut.isAfter(h.checkIn) && hasHappened(h.checkOut, today, trip.startDate)) add(h.checkOut, StoryEvent.CheckOut(h))
         }
         val dayDates = b.days.associate { it.id to it.date }
         a.activities.happened().forEach { act -> add(dayDates[act.dayId], StoryEvent.Activity(act)) }
-        b.bookings.forEach { add(it.departure?.toLocalDate(), StoryEvent.Booking(it)) }
+        b.bookings.forEach { bk ->
+            val date = bk.departure?.toLocalDate()
+            if (hasHappened(date, today, trip.startDate)) add(date, StoryEvent.Booking(bk))
+        }
 
         // Loose photos (gallery / itinerary) become one collage per day.
         b.photos.filter { it.ownerType == PhotoOwner.GENERAL || it.ownerType == PhotoOwner.ACTIVITY }
