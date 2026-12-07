@@ -60,6 +60,13 @@ sealed interface StoryEvent {
     }
 }
 
+/**
+ * The activities that belong in the trip's story: the ones marked completed. The itinerary is the
+ * plan; something still planned or skipped didn't happen, so it stays out of the story until it does.
+ */
+internal fun List<ItineraryActivityEntity>.happened(): List<ItineraryActivityEntity> =
+    filter { it.status == ActivityStatus.COMPLETED }
+
 data class StoryDay(val date: LocalDate?, val dayNumber: Int?, val events: List<StoryEvent>)
 
 data class TimelineState(
@@ -123,7 +130,7 @@ class TripTimelineViewModel(
             if (h.checkOut.isAfter(h.checkIn)) add(h.checkOut, StoryEvent.CheckOut(h))
         }
         val dayDates = b.days.associate { it.id to it.date }
-        a.activities.forEach { act -> add(dayDates[act.dayId], StoryEvent.Activity(act)) }
+        a.activities.happened().forEach { act -> add(dayDates[act.dayId], StoryEvent.Activity(act)) }
         b.bookings.forEach { add(it.departure?.toLocalDate(), StoryEvent.Booking(it)) }
 
         // Loose photos (gallery / itinerary) become one collage per day.

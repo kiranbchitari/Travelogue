@@ -61,7 +61,7 @@ fun TripTimelineScreen(nav: Nav, tripId: Long) {
                     EmptyState(
                         Icons.Rounded.AutoStories,
                         "Your story starts here",
-                        "Diary entries, places, hotel stays, activities, expenses and photos weave together here into a day-by-day story.",
+                        "Diary entries, places, hotel stays, the things you did, expenses and photos weave together here into a day-by-day story.",
                         actionLabel = "Write a diary entry",
                         onAction = { nav.diaryEditor(tripId) },
                     )
@@ -228,10 +228,7 @@ private fun StoryEventRow(event: StoryEvent, last: Boolean, mirrored: Boolean, t
                 val times = listOfNotNull(a.startTime?.let(Fmt::time), a.endTime?.let(Fmt::time)).joinToString(" – ")
                 Overline(listOf("Itinerary", times).filter { it.isNotBlank() }.joinToString(" · "), color = a.status.color())
                 Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(a.name, style = Travel.type.titleSmall, color = c.ink, modifier = Modifier.weight(1f))
-                    Tag(a.status.label, color = a.status.color())
-                }
+                Text(a.name, style = Travel.type.titleSmall, color = c.ink)
                 if (a.location.isNotBlank()) Text(a.location, style = Travel.type.bodySmall, color = c.inkFaint)
                 if (a.description.isNotBlank()) Text(a.description, style = Travel.type.body, color = c.inkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
