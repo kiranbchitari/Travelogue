@@ -5,12 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.travelogue.app.data.db.entity.*
 import com.travelogue.app.data.sync.TripNotice
 import com.travelogue.app.di.AppContainer
+import com.travelogue.app.ui.notifications.notificationItems
 import com.travelogue.app.ui.trips.TripSummary
 import com.travelogue.app.ui.trips.buildTripSummaries
 import com.travelogue.app.ui.trips.isPast
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -37,6 +39,10 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun dismissNotice(id: String) = viewModelScope.launch { c.sharing.dismissNotice(id) }
+
+    /** Lines of shared-trip activity nobody has looked at yet, for the number on the bell. */
+    val unreadActivity: StateFlow<Int> = c.notificationItems().map { items -> items.count { it.unread } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     private fun build(
         trips: List<TripEntity>,

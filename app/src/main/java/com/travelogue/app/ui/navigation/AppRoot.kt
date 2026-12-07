@@ -73,6 +73,7 @@ import com.travelogue.app.ui.itinerary.ActivityEditorScreen
 import com.travelogue.app.ui.memories.MemoriesScreen
 import com.travelogue.app.ui.memories.PhotoViewerScreen
 import com.travelogue.app.ui.memories.TripGalleryScreen
+import com.travelogue.app.ui.notifications.NotificationsScreen
 import com.travelogue.app.ui.memories.TripTimelineScreen
 import com.travelogue.app.ui.places.PlaceDetailScreen
 import com.travelogue.app.ui.places.PlaceEditorScreen
@@ -171,13 +172,14 @@ private fun SignedInApp() {
                 TripEditorScreen(nav, r.tripId, r.startDay.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay), r.endDay.takeIf { d -> d > 0 }?.let(LocalDate::ofEpochDay))
             }
             composable<HolidayPlannerRoute> { HolidayPlannerScreen(nav) }
-            composable<TripDetailRoute> { val r = it.toRoute<TripDetailRoute>(); TripDetailScreen(nav, r.tripId, r.tab) }
+            composable<TripDetailRoute> { val r = it.toRoute<TripDetailRoute>(); TripDetailScreen(nav, r.tripId, r.tab, r.fromNotification) }
             composable<TripFinanceRoute> { TripFinanceScreen(nav, it.toRoute<TripFinanceRoute>().tripId) }
             composable<TripTimelineRoute> { TripTimelineScreen(nav, it.toRoute<TripTimelineRoute>().tripId) }
             composable<TripGalleryRoute> { TripGalleryScreen(nav, it.toRoute<TripGalleryRoute>().tripId) }
             composable<TripSharingRoute> { TripSharingScreen(nav, it.toRoute<TripSharingRoute>().tripId) }
             composable<JoinTripRoute> { JoinTripScreen(nav, it.toRoute<JoinTripRoute>().code) }
             composable<ProfileRoute> { ProfileScreen(nav, it.toRoute<ProfileRoute>().setup) }
+            composable<NotificationsRoute> { NotificationsScreen(nav) }
 
             composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId) }
             composable<ActivityEditorRoute> { val r = it.toRoute<ActivityEditorRoute>(); ActivityEditorScreen(nav, r.tripId, r.activityId, r.dayId) }

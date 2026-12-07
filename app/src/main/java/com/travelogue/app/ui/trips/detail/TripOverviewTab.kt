@@ -58,6 +58,8 @@ fun TripOverviewTab(
     modifier: Modifier = Modifier,
     activity: List<ActivityEntry> = emptyList(),
     newSince: Long = Long.MAX_VALUE,
+    /** Keys of activity lines already opened from the Notifications list. */
+    readActivity: Set<String> = emptySet(),
 ) {
     val trip = state.trip ?: return
     val canEdit = state.canEdit
@@ -103,7 +105,7 @@ fun TripOverviewTab(
 
             if (state.shared && activity.isNotEmpty()) {
                 item(key = "activity") {
-                    ActivitySection(activity, state, newSince) { e ->
+                    ActivitySection(activity, state, newSince, readActivity) { e ->
                         when (e.table) {
                             "trip_photos" -> nav.tripGallery(trip.id)
                             "places" -> onOpenTab(TripTab.PLACES)
@@ -349,10 +351,11 @@ private fun MembersCard(s: TripDetailState, modifier: Modifier) {
 
 /** "Priya added 3 photos · 2 hours ago", newest first, with a dot on what's new since the last visit. */
 @Composable
-private fun ActivitySection(entries: List<ActivityEntry>, s: TripDetailState, newSince: Long, onOpen: (ActivityEntry) -> Unit) {
+private fun ActivitySection(entries: List<ActivityEntry>, s: TripDetailState, newSince: Long, read: Set<String>, onOpen: (ActivityEntry) -> Unit) {
+    fun isNew(e: ActivityEntry) = e.at > newSince && e.key !in read
     var showAll by rememberSaveable { mutableStateOf(false) }
     val now = rememberNow()
-    val fresh = entries.count { it.at > newSince }
+    val fresh = entries.count(::isNew)
     val shown = if (showAll) entries.take(ACTIVITY_MAX) else entries.take(ACTIVITY_SHORT)
     Column(Modifier.padding(top = Space.xxxl)) {
         SectionHeader(
@@ -365,7 +368,7 @@ private fun ActivitySection(entries: List<ActivityEntry>, s: TripDetailState, ne
         SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
             shown.forEachIndexed { i, e ->
                 if (i > 0) Hairline()
-                ActivityLine(e, s.members.firstOrNull { it.userId == e.userId }, isNew = e.at > newSince, now) { onOpen(e) }
+                ActivityLine(e, s.members.firstOrNull { it.userId == e.userId }, isNew = isNew(e), now) { onOpen(e) }
             }
         }
     }

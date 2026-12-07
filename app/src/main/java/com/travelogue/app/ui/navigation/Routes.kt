@@ -12,13 +12,17 @@ import kotlinx.serialization.Serializable
 // Trips
 /** [startDay]/[endDay] are epoch days that prefill a new trip's dates (0 = not set). */
 @Serializable data class TripEditorRoute(val tripId: Long = 0, val startDay: Long = 0, val endDay: Long = 0)
-@Serializable data class TripDetailRoute(val tripId: Long, val tab: Int = 0)
+/** [fromNotification]: opened from one line of the Notifications list, so the trip's other new activity stays new. */
+@Serializable data class TripDetailRoute(val tripId: Long, val tab: Int = 0, val fromNotification: Boolean = false)
 @Serializable data class TripFinanceRoute(val tripId: Long)
 @Serializable data class TripTimelineRoute(val tripId: Long)
 @Serializable data class TripGalleryRoute(val tripId: Long)
 @Serializable data class TripSharingRoute(val tripId: Long)
 /** Joining a shared trip from an invite link. */
 @Serializable data class JoinTripRoute(val code: String)
+
+/** Everything that happened on shared trips, invitations included. */
+@Serializable data object NotificationsRoute
 
 // Account
 /** [setup]: the step right after the first sign-in ("Skip for now" instead of back). */

@@ -66,8 +66,8 @@ import kotlinx.coroutines.launch
 import com.travelogue.app.domain.coverFrame
 
 @Composable
-fun TripDetailScreen(nav: Nav, tripId: Long, initialTab: Int) {
-    val vm = appViewModel(key = "trip-detail-$tripId") { TripDetailViewModel(this, tripId) }
+fun TripDetailScreen(nav: Nav, tripId: Long, initialTab: Int, fromNotification: Boolean = false) {
+    val vm = appViewModel(key = "trip-detail-$tripId") { TripDetailViewModel(this, tripId, marksActivitySeen = !fromNotification) }
     val s by vm.state.collectAsStateWithLifecycle()
 
     when {
@@ -88,6 +88,7 @@ private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailSt
     val c = Travel.colors
     val activity by vm.activity.collectAsStateWithLifecycle()
     val newSince by vm.newSince.collectAsStateWithLifecycle()
+    val readActivity by vm.readActivity.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val maxHeader = 340.dp + statusTop
@@ -194,7 +195,7 @@ private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailSt
             ) { page ->
                 val m = Modifier.fillMaxSize()
                 when (page) {
-                    TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m, activity, newSince)
+                    TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m, activity, newSince, readActivity)
                     TripTab.ITINERARY -> TripItineraryTab(nav, trip.id, m)
                     TripTab.EXPENSES -> TripExpensesTab(nav, trip.id, m)
                     TripTab.PLACES -> TripPlacesTab(nav, trip.id, m)

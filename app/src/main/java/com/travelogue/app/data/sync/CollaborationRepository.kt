@@ -142,6 +142,23 @@ class CollaborationRepository(
 
     suspend fun markActivitySeen(tripId: Long) = shared.markSeen(tripId)
 
+    /** Every shared trip's activity, newest first: what the Notifications screen lists. */
+    val allActivity: StateFlow<List<ActivityEntry>> get() = shared.activity
+
+    /** Local trip id -> when its activity was last looked at. */
+    val activitySeen: StateFlow<Map<Long, Long>> get() = shared.seen
+
+    suspend fun markAllActivitySeen() = shared.markAllSeen()
+
+    /** Lines opened one at a time from the Notifications list, by [ActivityEntry.key]. */
+    val activityRead: StateFlow<Set<String>> get() = shared.read
+
+    /** Whether a line of activity is still new to the user. */
+    fun isActivityUnread(e: ActivityEntry, seenAt: Map<Long, Long>, read: Set<String>) = shared.isUnread(e, seenAt, read)
+
+    /** One line was opened from the Notifications list; the rest of its trip's lines stay new. */
+    suspend fun markActivityRead(e: ActivityEntry) = shared.markRead(e)
+
     /** Pending invitations, plus which of them this phone hasn't seen before. */
     suspend fun checkNewInvites(): List<ReceivedInvite> {
         val invites = myInvites()

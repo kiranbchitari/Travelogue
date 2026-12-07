@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,7 +57,12 @@ private data class Journal(
     val diary: List<DiaryEntryEntity>,
 )
 
-class TripDetailViewModel(private val c: AppContainer, val tripId: Long) : ViewModel() {
+class TripDetailViewModel(
+    private val c: AppContainer,
+    val tripId: Long,
+    /** False when the trip was opened from one line of the Notifications list: its other new activity stays new. */
+    private val marksActivitySeen: Boolean = true,
+) : ViewModel() {
 
     val state: StateFlow<TripDetailState> = combine(
         combine(
@@ -111,17 +117,25 @@ class TripDetailViewModel(private val c: AppContainer, val tripId: Long) : ViewM
     /** Activity after this time is new to the user: it happened since they last opened the trip. */
     val newSince: StateFlow<Long> = _newSince
 
+    /**
+     * Lines already opened one at a time from the Notifications list: they are not new here either.
+     * It only grows while this screen is up, so what is marked new stays marked until the trip is closed.
+     */
+    val readActivity: StateFlow<Set<String>> = c.sharing.activityRead
+        .runningFold(emptySet<String>()) { all, now -> all + now }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, c.sharing.activityRead.value)
+
     init {
         // Opening the trip clears its "new" badge; what was new stays marked on this screen.
         viewModelScope.launch {
             _newSince.value = c.sharing.activitySeenAt(tripId)
-            c.sharing.markActivitySeen(tripId)
+            if (marksActivitySeen) c.sharing.markActivitySeen(tripId)
         }
     }
 
     override fun onCleared() {
         // Anything that arrived while the trip was open has been seen too.
-        c.appScope.launch { c.sharing.markActivitySeen(tripId) }
+        if (marksActivitySeen) c.appScope.launch { c.sharing.markActivitySeen(tripId) }
     }
 
     /** Pull to refresh: syncs now. Returns false when it didn't work (the status line says why). */

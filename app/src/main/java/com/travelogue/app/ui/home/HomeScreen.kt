@@ -1,15 +1,19 @@
 package com.travelogue.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +34,7 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.sync.TripNotice
 import com.travelogue.app.ui.account.InvitationsCard
+import com.travelogue.app.ui.account.InvitesViewModel
 import com.travelogue.app.ui.common.appContainer
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.tabContentPadding
@@ -50,10 +55,11 @@ fun HomeScreen(nav: Nav) {
     val vm = appViewModel(key = "home") { HomeViewModel(this) }
     val s by vm.state.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
+    val unreadActivity by vm.unreadActivity.collectAsStateWithLifecycle()
 
     SyncRefreshBox(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = tabContentPadding()) {
-            item { Greeting() }
+            item { Greeting(unread = unreadActivity + notices.size, onNotifications = nav::notifications) }
 
             if (!s.loaded) {
                 item { LoadingState() }
@@ -149,7 +155,9 @@ fun HomeScreen(nav: Nav) {
 }
 
 @Composable
-private fun Greeting() {
+private fun Greeting(unread: Int, onNotifications: () -> Unit) {
+    // Invitations waiting for an answer count too (the same list the card below shows).
+    val invites by appViewModel { InvitesViewModel(this) }.invites.collectAsStateWithLifecycle()
     val hour = LocalTime.now().hour
     val profile by appContainer().profiles.profile.collectAsStateWithLifecycle()
     val first = profile?.name?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() && it.length <= 14 }
@@ -159,7 +167,10 @@ private fun Greeting() {
         else -> "Good evening"
     }
     val greeting = if (first != null) "$part, $first." else "$part."
-    LargeHeader(overline = Fmt.weekday(LocalDate.now()), title = greeting, modifier = Modifier.padding(bottom = Space.xs))
+    LargeHeader(
+        overline = Fmt.weekday(LocalDate.now()), title = greeting, modifier = Modifier.padding(bottom = Space.xs),
+        trailing = { NotificationBell(unread + invites.size, onNotifications) },
+    )
     Text(
         "every journey, kept beautifully.",
         style = Travel.type.body,
@@ -171,9 +182,41 @@ private fun Greeting() {
     Spacer(Modifier.height(Space.lg))
 }
 
+/** The way to the Notifications screen, with how many things are waiting there. */
+@Composable
+private fun NotificationBell(count: Int, onClick: () -> Unit) {
+    Box {
+        CircleIconButton(
+            if (count > 0) Icons.Rounded.Notifications else Icons.Rounded.NotificationsNone,
+            onClick,
+            contentDescription = if (count > 0) "Notifications, $count new" else "Notifications",
+        )
+        if (count > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 4.dp, y = (-4).dp)
+                    .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+                    .clip(CircleShape)
+                    .background(Travel.colors.gold)
+                    .border(2.dp, Travel.colors.background, CircleShape)
+                    .padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (count > 99) "99+" else count.toString(),
+                    style = Travel.type.overline.copy(letterSpacing = 0.sp, fontSize = 10.sp),
+                    color = Color.White,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
 /** A shared trip that left this phone: removed from it, or deleted by its owner. */
 @Composable
-private fun NoticeCard(notice: TripNotice, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+internal fun NoticeCard(notice: TripNotice, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val tint = if (notice.reason == TripNotice.DELETED) Travel.colors.danger else Travel.colors.gold
     SurfaceCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Space.lg, top = Space.md, bottom = Space.md, end = Space.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

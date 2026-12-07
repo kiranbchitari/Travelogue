@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import com.travelogue.app.data.sync.ActivityEntry
 import java.time.LocalDate
 
 /**
@@ -33,12 +34,27 @@ class Nav(val controller: NavHostController) {
     fun planTrip(start: LocalDate, end: LocalDate) = go(TripEditorRoute(startDay = start.toEpochDay(), endDay = end.toEpochDay()))
     fun holidays() = go(HolidayPlannerRoute)
     fun editTrip(tripId: Long) = go(TripEditorRoute(tripId))
-    fun trip(tripId: Long, tab: Int = TripTab.OVERVIEW) = go(TripDetailRoute(tripId, tab))
+    fun trip(tripId: Long, tab: Int = TripTab.OVERVIEW, fromNotification: Boolean = false) = go(TripDetailRoute(tripId, tab, fromNotification))
     fun tripFinance(tripId: Long) = go(TripFinanceRoute(tripId))
     fun tripTimeline(tripId: Long) = go(TripTimelineRoute(tripId))
     fun tripGallery(tripId: Long) = go(TripGalleryRoute(tripId))
     fun tripSharing(tripId: Long) = go(TripSharingRoute(tripId))
     fun joinTrip(code: String) = go(JoinTripRoute(code))
+
+    fun notifications() = go(NotificationsRoute)
+
+    /** The page a line of trip activity is about: "Priya added 3 photos" opens that trip's gallery. */
+    fun openActivity(e: ActivityEntry) = when (e.table) {
+        "trip_photos" -> tripGallery(e.tripId)
+        "places" -> trip(e.tripId, TripTab.PLACES, fromNotification = true)
+        "diary_entries" -> trip(e.tripId, TripTab.DIARY, fromNotification = true)
+        "expenses" -> trip(e.tripId, TripTab.EXPENSES, fromNotification = true)
+        "hotels" -> trip(e.tripId, TripTab.HOTELS, fromNotification = true)
+        "bookings", "documents" -> trip(e.tripId, TripTab.BOOKINGS, fromNotification = true)
+        "itinerary_activities" -> trip(e.tripId, TripTab.ITINERARY, fromNotification = true)
+        // Someone joined or left: the people on the trip.
+        else -> tripSharing(e.tripId)
+    }
 
     fun profile() = go(ProfileRoute())
 

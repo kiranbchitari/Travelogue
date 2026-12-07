@@ -77,6 +77,12 @@ data class ActivityEntry(
     val count: Int,
     val at: Long,
 ) {
+    /**
+     * Names this line as it stands now. When the person adds more and the line grows ("2 photos"
+     * becomes "5 photos") its time moves, so the key changes and the line counts as new again.
+     */
+    val key get() = "$tripId:$userId:$table:$at"
+
     companion object {
         const val JOINED = "joined"
         const val LEFT = "left"
@@ -162,14 +168,23 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Local trip id -> when its activity was last looked at. */
-    private val seen: StateFlow<Map<Long, Long>> = dao.observeState(KEY_SEEN)
+    val seen: StateFlow<Map<Long, Long>> = dao.observeState(KEY_SEEN)
         .map { raw -> decodeSeen(raw) }
         .distinctUntilChanged()
         .stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
-    /** Local trip id -> how many things other people added since the trip was last opened. */
-    val unseen: StateFlow<Map<Long, Int>> = combine(activity, seen) { all, seenAt ->
-        all.filter { it.at > (seenAt[it.tripId] ?: 0L) && it.table != ActivityEntry.LEFT }
+    /** Lines opened one at a time from the Notifications list, by [ActivityEntry.key]. */
+    val read: StateFlow<Set<String>> = dao.observeState(KEY_READ)
+        .map { raw -> decodeIds(raw).toSet() }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, emptySet())
+
+    /** Whether a line is still new: it came after the trip was last opened and wasn't opened by itself. */
+    fun isUnread(e: ActivityEntry, seenAt: Map<Long, Long>, read: Set<String>) = e.at > (seenAt[e.tripId] ?: 0L) && e.key !in read
+
+    /** Local trip id -> how many things other people added that haven't been looked at. */
+    val unseen: StateFlow<Map<Long, Int>> = combine(activity, seen, read) { all, seenAt, read ->
+        all.filter { isUnread(it, seenAt, read) && it.table != ActivityEntry.LEFT }
             .groupBy { it.tripId }
             .mapValues { (_, list) -> list.sumOf { if (it.table == ActivityEntry.JOINED) 1 else it.count } }
     }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, emptyMap())
@@ -181,6 +196,25 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
     suspend fun markSeen(tripId: Long) = writes.withLock {
         val now = decodeSeen(dao.state(KEY_SEEN)) + (tripId to System.currentTimeMillis())
         dao.setState(SyncState(KEY_SEEN, json.encodeToString(seenSerializer, now.mapKeys { it.key.toString() })))
+    }
+
+    /** Every trip's activity counts as looked at from now ("Mark all read"). */
+    suspend fun markAllSeen() = writes.withLock {
+        val at = System.currentTimeMillis()
+        val now = decodeSeen(dao.state(KEY_SEEN)) + decodeActivity(dao.state(KEY_ACTIVITY)).map { it.tripId }.distinct().associateWith { at }
+        dao.setState(SyncState(KEY_SEEN, json.encodeToString(seenSerializer, now.mapKeys { it.key.toString() })))
+    }
+
+    /**
+     * One line was opened from the Notifications list: it is no longer new, while the rest of its
+     * trip's lines stay as they were. Lines the trip's own "last opened" time already covers are
+     * dropped from the list here, so it never grows past what is still new.
+     */
+    suspend fun markRead(e: ActivityEntry) = writes.withLock {
+        val seenAt = decodeSeen(dao.state(KEY_SEEN))
+        val stillNew = decodeActivity(dao.state(KEY_ACTIVITY)).filter { it.at > (seenAt[it.tripId] ?: 0L) }.map { it.key }.toSet()
+        val now = (decodeIds(dao.state(KEY_READ)).filter { it in stillNew } + e.key).distinct()
+        dao.setState(SyncState(KEY_READ, json.encodeToString(idsSerializer, now)))
     }
 
     /**
@@ -217,6 +251,9 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
     private fun decodeActivity(raw: String?): List<ActivityEntry> =
         raw?.let { runCatching { json.decodeFromString(activitySerializer, it) }.getOrNull() }.orEmpty()
 
+    private fun decodeIds(raw: String?): List<String> =
+        raw?.let { runCatching { json.decodeFromString(idsSerializer, it) }.getOrNull() }.orEmpty()
+
     private fun decodeSeen(raw: String?): Map<Long, Long> =
         raw?.let { runCatching { json.decodeFromString(seenSerializer, it) }.getOrNull() }.orEmpty()
             .mapNotNull { (k, v) -> k.toLongOrNull()?.let { it to v } }.toMap()
@@ -252,6 +289,7 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
         const val KEY_NOTICES = "notices"
         const val KEY_ACTIVITY = "activity"
         const val KEY_SEEN = "activity_seen"
+        const val KEY_READ = "activity_read"
         const val KEY_INVITES_SEEN = "invites_seen"
         private const val MAX_ACTIVITY = 300
         private const val MERGE_WINDOW = 60 * 60_000L
