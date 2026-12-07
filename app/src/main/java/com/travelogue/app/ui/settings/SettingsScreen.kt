@@ -89,7 +89,7 @@ fun SettingsScreen(nav: Nav) {
         item {
             Column(Modifier.padding(horizontal = Space.gutter)) {
                 Overline("Account & sync", Modifier.padding(start = 4.dp, bottom = Space.sm))
-                AccountSettingsCard(onSignIn = nav::signIn, onOpenProfile = nav::profile)
+                AccountSettingsCard(onOpenProfile = nav::profile)
             }
         }
 
@@ -184,7 +184,7 @@ fun SettingsScreen(nav: Nav) {
                 Text("Travelogue", style = Travel.type.title, color = Travel.colors.ink)
                 Text("Version ${BuildConfig.VERSION_NAME}", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
                 Spacer(Modifier.height(Space.sm))
-                Text("Offline-first · Optional sync & Drive backup · No tracking", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+                Text("Works offline · Synced to your account · No tracking", style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
             }
         }
     }

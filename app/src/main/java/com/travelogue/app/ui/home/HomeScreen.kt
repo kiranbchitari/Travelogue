@@ -30,7 +30,6 @@ import com.travelogue.app.core.designsystem.theme.Travel
 import com.travelogue.app.core.util.Fmt
 import com.travelogue.app.data.sync.TripNotice
 import com.travelogue.app.ui.account.InvitationsCard
-import com.travelogue.app.ui.account.SignInPromptCard
 import com.travelogue.app.ui.common.appContainer
 import com.travelogue.app.ui.common.appViewModel
 import com.travelogue.app.ui.common.tabContentPadding
@@ -51,7 +50,6 @@ fun HomeScreen(nav: Nav) {
     val vm = appViewModel(key = "home") { HomeViewModel(this) }
     val s by vm.state.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
-    val showSignIn by vm.showSignInCard.collectAsStateWithLifecycle()
 
     SyncRefreshBox(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = tabContentPadding()) {
@@ -74,11 +72,6 @@ fun HomeScreen(nav: Nav) {
             }
 
             item { InvitationsCard(Modifier.padding(horizontal = Space.gutter).padding(top = Space.md, bottom = Space.md)) }
-            if (showSignIn) {
-                item(key = "sign-in") {
-                    SignInPromptCard(onClose = vm::dismissSignInCard, onSignIn = nav::signIn, modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.md).animateItem())
-                }
-            }
             item { Ledger(s, onCreate = nav::newTrip) }
             item { HolidayHomeCard(nav::holidays, Modifier.padding(horizontal = Space.gutter).padding(top = Space.md)) }
 

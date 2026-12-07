@@ -40,14 +40,10 @@ class Nav(val controller: NavHostController) {
     fun tripSharing(tripId: Long) = go(TripSharingRoute(tripId))
     fun joinTrip(code: String) = go(JoinTripRoute(code))
 
-    fun signIn() = go(SignInRoute)
     fun profile() = go(ProfileRoute())
 
-    /** After the first sign-in, the sign-in screen gives way to the profile step. */
-    fun replaceSignInWithProfileSetup() = controller.navigate(ProfileRoute(setup = true)) {
-        popUpTo<SignInRoute> { inclusive = true }
-        launchSingleTop = true
-    }
+    /** The profile step right after the first sign-in on this phone. */
+    fun profileSetup() = go(ProfileRoute(setup = true))
 
     /** After joining from an invite link, replace the join screen with the trip. */
     fun replaceJoinWithTrip(tripId: Long) = controller.navigate(TripDetailRoute(tripId)) {

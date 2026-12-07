@@ -33,6 +33,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null as AppSettings?)
             val s = settings ?: return@setContent
+            // Wait for the saved sign-in too, so a signed-in person never sees the sign-in page flash by.
+            val loadingAccount by container.accounts.loading.collectAsStateWithLifecycle()
+            if (loadingAccount) return@setContent
             ready = true
             val dark = when (s.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()

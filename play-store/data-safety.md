@@ -1,6 +1,7 @@
 # Play Console: Data safety answers for 1.2 (sign-in, sync and sharing)
 
-Version 1.2 adds optional Google sign-in with Supabase sync and trip sharing, so the Data safety form
+Version 1.2 requires Google sign-in (the app opens on a sign-in page) and adds Supabase sync and trip
+sharing, so the Data safety form
 must change before this version is published. These are the suggested answers. Submit them yourself in
 Play Console → App content → Data safety.
 
@@ -12,8 +13,9 @@ Play Console → App content → Data safety.
   - On the web: https://kiranbchitari.github.io/Travelogue/privacy.html#delete-account
     (also the **Delete account URL** Play asks for, because the app lets people create an account).
 
-## Data types (all: collected, not shared, optional, for app functionality and account management)
-"Optional" means it is only collected when the user signs in. Data that people share with their own trip
+## Data types (all: collected, not shared, for app functionality and account management)
+Signing in is required, so account data and synced trips are "required". Only the phone number and the
+profile photo are optional. Data that people share with their own trip
 companions at their own request is not "sharing" under Play's definitions. Supabase is a service provider
 that processes data on the app's behalf, which isn't sharing either.
 
@@ -32,7 +34,7 @@ that processes data on the app's behalf, which isn't sharing either.
 For each one, answer:
 - **Collected:** yes. **Shared:** no.
 - **Processed ephemerally:** no.
-- **Required or optional:** optional (the app works fully without signing in).
+- **Required or optional:** required, except Phone number and the profile photo (optional, Profile screen).
 - **Purposes:** App functionality and Account management. Not analytics, ads or personalisation.
 
 ## Not collected
@@ -40,8 +42,10 @@ Location, contacts from the address book, calendar, messages, audio, health, web
 crash logs and diagnostics. The app has no analytics or ads SDKs.
 
 ## Other listing changes
-- The store description should mention optional sign-in, sync across devices and shared trips. Today it
-  says everything stays on the phone.
+- The store description should mention Google sign-in, sync across devices and shared trips.
+- **App access** (Play Console → App content → App access): the app needs a sign-in, but any Google
+  account works and no special credentials are needed. Say so, with the steps "Open the app and tap
+  Sign in with Google", so reviewers know how to get in.
 - New permissions in this version: ACCESS_NETWORK_STATE (sync when back online, Wi-Fi-only photos) and
   POST_NOTIFICATIONS (notifications about shared trips, asked only when someone shares a trip).
 - The privacy policy at docs/privacy.html has been updated (effective 6 December 2026). Publish the site

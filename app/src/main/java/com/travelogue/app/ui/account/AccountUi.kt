@@ -96,12 +96,10 @@ class AccountViewModel(private val c: AppContainer) : ViewModel() {
 /**
  * Who is signed in, how sync is doing, and account actions; or a way to sign in.
  *
- * @param onSignIn opens the sign-in screen (Settings). Without it the Google button signs in right
- *   here (the Share and Join screens, where the reason is already on screen).
  * @param onOpenProfile opens the profile screen from the name row.
  */
 @Composable
-fun AccountSettingsCard(modifier: Modifier = Modifier, onSignIn: (() -> Unit)? = null, onOpenProfile: (() -> Unit)? = null) {
+fun AccountSettingsCard(modifier: Modifier = Modifier, onOpenProfile: (() -> Unit)? = null) {
     val vm = appViewModel { AccountViewModel(this) }
     val account by vm.account.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -128,15 +126,11 @@ fun AccountSettingsCard(modifier: Modifier = Modifier, onSignIn: (() -> Unit)? =
                 }
             }
             Spacer(Modifier.height(Space.lg))
-            if (onSignIn != null) {
-                PrimaryButton("Sign in", onClick = onSignIn, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountCircle)
-            } else {
-                GoogleSignInButton(
-                    onClick = { context.findActivity()?.let(vm::signIn) },
-                    modifier = Modifier.fillMaxWidth(),
-                    loading = busy != null,
-                )
-            }
+            GoogleSignInButton(
+                onClick = { context.findActivity()?.let(vm::signIn) },
+                modifier = Modifier.fillMaxWidth(),
+                loading = busy != null,
+            )
         } else {
             val p = profile
             Row(
@@ -191,34 +185,6 @@ fun AccountSettingsCard(modifier: Modifier = Modifier, onSignIn: (() -> Unit)? =
         // Null while loading; the list names trips that will go for everyone on them.
         val sharedTrips by produceState<List<String>?>(null) { value = vm.ownedSharedTrips() }
         DeleteAccountDialog(sharedTrips, onConfirm = vm::deleteAccount, onDismiss = { confirmDelete = false })
-    }
-}
-
-/**
- * Home card for people with trips who haven't signed in: back up and share. [onSignIn] opens the
- * sign-in screen; [onClose] hides the card for good.
- */
-@Composable
-fun SignInPromptCard(onClose: () -> Unit, onSignIn: () -> Unit, modifier: Modifier = Modifier) {
-    SurfaceCard(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Top) {
-            IconBadge(Icons.Rounded.CloudSync, Travel.colors.accent, size = 44.dp, iconSize = 22.dp)
-            Spacer(Modifier.width(Space.md))
-            Column(Modifier.weight(1f)) {
-                Text("Back up and share your trips", style = Travel.type.titleSmall, color = Travel.colors.ink)
-                Text(
-                    "Sign in to keep your trips safe in your account, use them on other devices and plan together.",
-                    style = Travel.type.bodySmall, color = Travel.colors.inkFaint,
-                )
-            }
-            Icon(
-                Icons.Rounded.Close, contentDescription = "Close",
-                tint = Travel.colors.inkFaint,
-                modifier = Modifier.clip(Shapes.pill).clickable(onClick = onClose).padding(6.dp).size(18.dp),
-            )
-        }
-        Spacer(Modifier.height(Space.lg))
-        PrimaryButton("Sign in", onClick = onSignIn, modifier = Modifier.fillMaxWidth(), icon = Icons.Rounded.AccountCircle)
     }
 }
 

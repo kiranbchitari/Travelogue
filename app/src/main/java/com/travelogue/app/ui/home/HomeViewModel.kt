@@ -36,13 +36,7 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     val notices: StateFlow<List<TripNotice>> = c.sharing.notices
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** The "Back up and share" card: signed out, has trips, and not closed before. */
-    val showSignInCard: StateFlow<Boolean> = combine(c.accounts.account, c.trips.observeTrips(), c.settings.settings) { a, trips, s ->
-        a == null && trips.isNotEmpty() && !s.signInCardDismissed
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
     fun dismissNotice(id: String) = viewModelScope.launch { c.sharing.dismissNotice(id) }
-    fun dismissSignInCard() = viewModelScope.launch { c.settings.setSignInCardDismissed(true) }
 
     private fun build(
         trips: List<TripEntity>,

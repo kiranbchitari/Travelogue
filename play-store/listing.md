@@ -32,7 +32,7 @@ FIND TIME OFF TOGETHER
 • Leave ideas show where a day or two of leave opens up a long weekend
 
 PLAN TOGETHER
-• Optional sign-in with Google keeps your trips in sync on all your phones
+• Sign in with Google and your trips stay in sync on all your phones
 • Invite travel companions by email, link or QR code, and add photos, places and memories together
 • Let people edit, or just view
 • See who added what, and get a notification when someone adds to a shared trip

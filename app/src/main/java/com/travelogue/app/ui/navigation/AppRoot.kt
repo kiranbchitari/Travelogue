@@ -95,8 +95,25 @@ private val Tabs = listOf(
     TabItem(SettingsRoute, "Settings", Icons.Outlined.Tune, Icons.Rounded.Tune),
 )
 
+/**
+ * The app's root. Signing in with Google is how people enter the app: until then (and after signing
+ * out or deleting the account) only the sign-in page shows.
+ */
 @Composable
 fun AppRoot() {
+    val container = appContainer()
+    val account by container.accounts.account.collectAsStateWithLifecycle()
+    val id = account?.id
+    if (id == null) {
+        SignInScreen()
+        return
+    }
+    // A different account starts with fresh screens.
+    key(id) { SignedInApp() }
+}
+
+@Composable
+private fun SignedInApp() {
     val controller = rememberNavController()
     val nav = remember(controller) { Nav(controller) }
     val entry by controller.currentBackStackEntryAsState()
@@ -104,6 +121,14 @@ fun AppRoot() {
     val currentTab = Tabs.firstOrNull { t -> dest?.hierarchy?.any { it.hasRoute(t.route::class) } == true }
     val container = appContainer()
     val link by AppLinks.pending.collectAsStateWithLifecycle()
+
+    // The first time anyone signs in on this phone: a chance to add a photo, name and phone number.
+    LaunchedEffect(container) {
+        if (!container.settings.current().profileSetupShown) {
+            container.settings.setProfileSetupShown(true)
+            nav.profileSetup()
+        }
+    }
 
     // Notification taps, invite links and in-app requests (e.g. "go to the trip you just joined").
     LaunchedEffect(link) {
@@ -152,7 +177,6 @@ fun AppRoot() {
             composable<TripGalleryRoute> { TripGalleryScreen(nav, it.toRoute<TripGalleryRoute>().tripId) }
             composable<TripSharingRoute> { TripSharingScreen(nav, it.toRoute<TripSharingRoute>().tripId) }
             composable<JoinTripRoute> { JoinTripScreen(nav, it.toRoute<JoinTripRoute>().code) }
-            composable<SignInRoute> { SignInScreen(nav) }
             composable<ProfileRoute> { ProfileScreen(nav, it.toRoute<ProfileRoute>().setup) }
 
             composable<ExpenseEditorRoute> { val r = it.toRoute<ExpenseEditorRoute>(); ExpenseEditorScreen(nav, r.tripId, r.expenseId) }

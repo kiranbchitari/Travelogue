@@ -21,7 +21,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class JoinTripRoute(val code: String)
 
 // Account
-@Serializable data object SignInRoute
 /** [setup]: the step right after the first sign-in ("Skip for now" instead of back). */
 @Serializable data class ProfileRoute(val setup: Boolean = false)
 
