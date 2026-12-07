@@ -381,9 +381,9 @@ private fun NotifyChangesRow(on: Boolean, onChange: (Boolean) -> Unit) {
     val blocked = on && !allowed
     ToggleRow(
         Icons.Rounded.NotificationsActive,
-        "Notify me when people add to shared trips",
+        "Notify me about shared trips",
         if (blocked) "Notifications are turned off for Travelogue, so none will show. Tap to allow them."
-        else "Hear when someone adds plans, expenses or photos to a trip you share.",
+        else "Hear about invitations, and when someone adds plans, expenses or photos to a trip you share.",
         on, ::toggle,
         subtitleColor = if (blocked) Travel.colors.danger else Travel.colors.inkFaint,
         onRowClick = if (blocked) {

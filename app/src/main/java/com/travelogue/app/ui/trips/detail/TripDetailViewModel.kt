@@ -3,10 +3,12 @@ package com.travelogue.app.ui.trips.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.travelogue.app.data.db.entity.*
+import com.travelogue.app.data.sync.ActivityEntry
 import com.travelogue.app.data.sync.TripMember
 import com.travelogue.app.di.AppContainer
 import com.travelogue.app.domain.Analytics
 import com.travelogue.app.domain.CurrencyConverter
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -100,6 +102,27 @@ class TripDetailViewModel(private val c: AppContainer, val tripId: Long) : ViewM
     val joined: StateFlow<Boolean> = combine(c.sharing.observeTripSync(tripId), c.accounts.account) { row, a ->
         a != null && row?.owner != null && row.owner != a.id
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    /** What other people did on this trip, newest first (empty unless it's shared). */
+    val activity: StateFlow<List<ActivityEntry>> = c.sharing.activity(tripId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _newSince = MutableStateFlow(Long.MAX_VALUE)
+    /** Activity after this time is new to the user: it happened since they last opened the trip. */
+    val newSince: StateFlow<Long> = _newSince
+
+    init {
+        // Opening the trip clears its "new" badge; what was new stays marked on this screen.
+        viewModelScope.launch {
+            _newSince.value = c.sharing.activitySeenAt(tripId)
+            c.sharing.markActivitySeen(tripId)
+        }
+    }
+
+    override fun onCleared() {
+        // Anything that arrived while the trip was open has been seen too.
+        c.appScope.launch { c.sharing.markActivitySeen(tripId) }
+    }
 
     /** Pull to refresh: syncs now. Returns false when it didn't work (the status line says why). */
     suspend fun refresh(): Boolean = c.sync.syncNow().isSuccess

@@ -15,7 +15,7 @@ import com.travelogue.app.MainActivity
 import com.travelogue.app.R
 
 /**
- * Notifications about shared trips: "Priya added 4 photos to Goa trip", and trips that were taken
+ * Notifications about shared trips: "Priya added 4 photos", invitations, and trips that were taken
  * away. Shown only while the app is in the background; on screen the changes simply appear.
  */
 class TripNotifier(private val context: Context) {
@@ -28,24 +28,36 @@ class TripNotifier(private val context: Context) {
         if (!canNotify()) return
         ensureChannel()
         items.forEach { a ->
-            val who = when (a.people.size) {
-                0 -> "Someone"
-                1 -> a.people[0]
-                2 -> "${a.people[0]} and ${a.people[1]}"
-                else -> "${a.people[0]} and ${a.people.size - 1} others"
-            }
-            val what = a.added.entries.sortedByDescending { it.value }.joinToString(", ") { (table, n) -> describe(table, n) }
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_travelogue)
                 .setContentTitle(a.tripName)
-                .setContentText("$who added $what")
-                .setStyle(NotificationCompat.BigTextStyle().bigText("$who added $what"))
+                .setContentText(a.text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(a.text))
                 .setContentIntent(openTrip(a.tripId))
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_SOCIAL)
                 .build()
             runCatching { NotificationManagerCompat.from(context).notify(TAG, a.tripId.toInt(), n) }
         }
+    }
+
+    /** "Priya invited you to Goa trip": opens the app, where the invitation waits on Home. */
+    fun notifyInvite(invite: ReceivedInvite) {
+        if (!canNotify()) return
+        ensureChannel()
+        val who = invite.invitedByName?.takeIf { it.isNotBlank() } ?: invite.invitedByEmail ?: "Someone"
+        val text = "$who invited you to “${invite.tripName}”." +
+            if (invite.role == TripMember.ROLE_VIEWER) " You'll be able to see the trip." else " Join to plan it together."
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_travelogue)
+            .setContentTitle("Trip invitation")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openTrip(null))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(TAG_INVITE, invite.id.hashCode(), n) }
     }
 
     fun notifyNotice(notice: TripNotice) {
@@ -62,25 +74,10 @@ class TripNotifier(private val context: Context) {
         runCatching { NotificationManagerCompat.from(context).notify(TAG, notice.id.hashCode(), n) }
     }
 
-    private fun describe(table: String, n: Int): String {
-        val (one, many) = when (table) {
-            "trip_photos" -> "a photo" to "photos"
-            "places" -> "a place" to "places"
-            "diary_entries" -> "a diary entry" to "diary entries"
-            "expenses" -> "an expense" to "expenses"
-            "hotels" -> "a stay" to "stays"
-            "bookings" -> "a booking" to "bookings"
-            "itinerary_activities" -> "a plan" to "plans"
-            "documents" -> "a document" to "documents"
-            else -> "an item" to "items"
-        }
-        return if (n == 1) one else "$n $many"
-    }
-
     private fun openTrip(tripId: Long?): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            tripId?.let { putExtra(EXTRA_TRIP_ID, it) }
+            if (tripId != null) putExtra(EXTRA_TRIP_ID, tripId) else putExtra(EXTRA_OPEN_HOME, true)
         }
         return PendingIntent.getActivity(
             context, (tripId ?: 0L).toInt(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -93,7 +90,7 @@ class TripNotifier(private val context: Context) {
         if (nm.getNotificationChannel(CHANNEL) != null) return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL, "Shared trips", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When someone adds photos, places or notes to a trip you share"
+                description = "Trip invitations, and when someone adds photos, places or notes to a trip you share"
             },
         )
     }
@@ -101,6 +98,8 @@ class TripNotifier(private val context: Context) {
     companion object {
         private const val CHANNEL = "shared_trips"
         private const val TAG = "trip"
+        private const val TAG_INVITE = "invite"
         const val EXTRA_TRIP_ID = "com.travelogue.app.TRIP_ID"
+        const val EXTRA_OPEN_HOME = "com.travelogue.app.OPEN_HOME"
     }
 }

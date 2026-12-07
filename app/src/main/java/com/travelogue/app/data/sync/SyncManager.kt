@@ -50,6 +50,9 @@ class SyncManager(
     /** Called after a sync that brought in things other people added (for notifications). */
     var onActivity: (suspend (List<TripActivity>) -> Unit)? = null
 
+    /** Called after every successful sync (to look for new invitations). */
+    var onSynced: (suspend () -> Unit)? = null
+
     private val mutex = Mutex()
     // A conflated channel keeps one pending request even before anyone listens (a SharedFlow would drop it).
     private val requests = Channel<Unit>(Channel.CONFLATED)
@@ -134,6 +137,8 @@ class SyncManager(
         runCatching { engine.takeActivity().takeIf { it.isNotEmpty() }?.let { onActivity?.invoke(it) } }
             .onFailure { Log.w(TAG, "activity", it) }
         result.onSuccess { Log.i(TAG, "synced") }.onFailure { Log.w(TAG, "sync", it) }
+        if (result.isSuccess) runCatching { onSynced?.invoke() }.onFailure { Log.w(TAG, "after sync", it) }
+        result
     }
 
     private fun friendly(e: Throwable): String {

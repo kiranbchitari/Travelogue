@@ -111,6 +111,10 @@ fun AppRoot() {
                 if (container.trips.get(l.tripId) != null) nav.trip(l.tripId)
                 AppLinks.handled()
             }
+            AppLink.OpenHome -> {
+                nav.tab(HomeRoute)
+                AppLinks.handled()
+            }
             is AppLink.JoinTrip -> {
                 nav.joinTrip(l.code)
                 AppLinks.handled()

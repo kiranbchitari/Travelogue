@@ -65,6 +65,7 @@ fun TripHeroCard(
     val trip = summary.trip
     val c = Travel.colors
     val members = rememberTripMembers(trip.id)
+    val unseen = rememberUnseenActivity(trip.id)
     Box(
         modifier
             .fillMaxWidth()
@@ -78,6 +79,7 @@ fun TripHeroCard(
         Row(Modifier.align(Alignment.TopStart).padding(Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             if (showPhase) PhotoTag(trip.phaseLabel(), dot = trip.status.color())
             if (trip.archived) PhotoTag("Archived")
+            if (unseen > 0) NewPhotoTag(unseen)
         }
         if (members.size >= 2) {
             MemberAvatars(members, Modifier.align(Alignment.TopEnd).padding(Space.lg), size = 28.dp, ring = Color.White.copy(alpha = 0.9f))
@@ -130,6 +132,7 @@ fun TripHeroCard(
 fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val trip = summary.trip
     val members = rememberTripMembers(trip.id)
+    val unseen = rememberUnseenActivity(trip.id)
     Row(
         modifier.fillMaxWidth().clip(Shapes.md).clickable(onClick = onClick).padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -137,7 +140,16 @@ fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modi
         CoverImage(trip.coverPath, trip.coverFrame, Modifier.size(width = 68.dp, height = 84.dp).clip(Shapes.sm), fallbackSeed = trip.uuid)
         Spacer(Modifier.width(Space.lg))
         Column(Modifier.weight(1f)) {
-            Text(trip.name, style = Travel.type.title.copy(fontSize = 18.sp), color = Travel.colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    trip.name, style = Travel.type.title.copy(fontSize = 18.sp), color = Travel.colors.ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (unseen > 0) {
+                    Spacer(Modifier.width(Space.sm))
+                    NewBadge(unseen)
+                }
+            }
             Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Place, null, tint = Travel.colors.inkFaint, modifier = Modifier.size(14.dp))
@@ -172,6 +184,39 @@ fun TripRow(summary: TripSummary, onClick: () -> Unit, modifier: Modifier = Modi
 private fun rememberTripMembers(tripId: Long): List<TripMember> {
     val byTrip by appContainer().sharing.membersByTrip.collectAsStateWithLifecycle()
     return byTrip[tripId].orEmpty()
+}
+
+/** How many things other people added to the trip since it was last opened. */
+@Composable
+private fun rememberUnseenActivity(tripId: Long): Int {
+    val unseen by appContainer().sharing.unseenActivity.collectAsStateWithLifecycle()
+    return unseen[tripId] ?: 0
+}
+
+private fun newLabel(n: Int) = if (n > 99) "99+ new" else "$n new"
+
+/** "3 NEW" on a cover photo: solid white so it stands out from the other tags on any picture. */
+@Composable
+private fun NewPhotoTag(n: Int) {
+    Text(
+        newLabel(n).uppercase(),
+        style = Travel.type.overline.copy(letterSpacing = 0.1.em),
+        color = Color(0xFF1B1B1B),
+        maxLines = 1,
+        modifier = Modifier.clip(Shapes.xs).background(Color.White).padding(horizontal = 8.dp, vertical = 5.dp),
+    )
+}
+
+/** A small accent pill: "3 new". */
+@Composable
+private fun NewBadge(n: Int) {
+    Text(
+        newLabel(n),
+        style = Travel.type.label,
+        color = Travel.colors.onAccent,
+        maxLines = 1,
+        modifier = Modifier.clip(CircleShape).background(Travel.colors.accent).padding(horizontal = 8.dp, vertical = 2.dp),
+    )
 }
 
 /** One expense line: category badge, title, subtitle and amount. */

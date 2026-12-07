@@ -1,6 +1,8 @@
 package com.travelogue.app.ui.trips.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -10,6 +12,12 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +38,10 @@ import com.travelogue.app.ui.navigation.Nav
 import com.travelogue.app.ui.navigation.TripTab
 import com.travelogue.app.ui.trips.ExpenseLineRow
 import com.travelogue.app.ui.status.SyncStatusLine
+import com.travelogue.app.ui.status.rememberNow
+import com.travelogue.app.data.sync.ActivityEntry
+import com.travelogue.app.data.sync.TripMember
+import com.travelogue.app.data.sync.describeActivity
 import com.travelogue.app.ui.trips.members.MemberAvatar
 import com.travelogue.app.ui.trips.members.nameFor
 import com.travelogue.app.ui.trips.members.roleLabel
@@ -42,6 +54,8 @@ fun TripOverviewTab(
     state: TripDetailState,
     onOpenTab: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    activity: List<ActivityEntry> = emptyList(),
+    newSince: Long = Long.MAX_VALUE,
 ) {
     val trip = state.trip ?: return
     val canEdit = state.canEdit
@@ -82,6 +96,23 @@ fun TripOverviewTab(
                     QuickLink(Icons.Rounded.PieChart, "Finances", "Budget & splits", Travel.colors.accent, Modifier.weight(1f)) { nav.tripFinance(trip.id) }
                     QuickLink(Icons.Rounded.AutoStories, "Trip story", "Timeline", Travel.colors.accent, Modifier.weight(1f)) { nav.tripTimeline(trip.id) }
                     QuickLink(Icons.Rounded.Collections, "Gallery", "All photos", Travel.colors.accent, Modifier.weight(1f)) { nav.tripGallery(trip.id) }
+                }
+            }
+
+            if (state.shared && activity.isNotEmpty()) {
+                item(key = "activity") {
+                    ActivitySection(activity, state, newSince) { e ->
+                        when (e.table) {
+                            "trip_photos" -> nav.tripGallery(trip.id)
+                            "places" -> onOpenTab(TripTab.PLACES)
+                            "diary_entries" -> onOpenTab(TripTab.DIARY)
+                            "expenses" -> onOpenTab(TripTab.EXPENSES)
+                            "hotels" -> onOpenTab(TripTab.HOTELS)
+                            "bookings", "documents" -> onOpenTab(TripTab.BOOKINGS)
+                            "itinerary_activities" -> onOpenTab(TripTab.ITINERARY)
+                            else -> nav.tripSharing(trip.id)
+                        }
+                    }
                 }
             }
 
@@ -303,6 +334,55 @@ private fun MembersCard(s: TripDetailState, modifier: Modifier) {
         }
     }
 }
+
+/** "Priya added 3 photos · 2 hours ago", newest first, with a dot on what's new since the last visit. */
+@Composable
+private fun ActivitySection(entries: List<ActivityEntry>, s: TripDetailState, newSince: Long, onOpen: (ActivityEntry) -> Unit) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val now = rememberNow()
+    val fresh = entries.count { it.at > newSince }
+    val shown = if (showAll) entries.take(ACTIVITY_MAX) else entries.take(ACTIVITY_SHORT)
+    Column(Modifier.padding(top = Space.xxxl)) {
+        SectionHeader(
+            "Recent activity",
+            subtitle = if (fresh > 0) "$fresh new since you last looked" else null,
+            actionLabel = if (entries.size > ACTIVITY_SHORT) (if (showAll) "Show less" else "Show all") else null,
+            onAction = { showAll = !showAll },
+            modifier = Modifier.padding(horizontal = Space.gutter).padding(bottom = Space.sm),
+        )
+        SurfaceCard(Modifier.padding(horizontal = Space.gutter).fillMaxWidth(), contentPadding = PaddingValues(horizontal = Space.lg, vertical = Space.xs)) {
+            shown.forEachIndexed { i, e ->
+                if (i > 0) Hairline()
+                ActivityLine(e, s.members.firstOrNull { it.userId == e.userId }, isNew = e.at > newSince, now) { onOpen(e) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityLine(e: ActivityEntry, member: TripMember?, isNew: Boolean, now: Long, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (member != null) MemberAvatar(member, size = 32.dp) else InitialAvatar(e.name, size = 32.dp)
+        Spacer(Modifier.width(Space.md))
+        Column(Modifier.weight(1f)) {
+            Text(
+                describeActivity(e.name, mapOf(e.table to e.count)), style = Travel.type.body, color = Travel.colors.ink,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            Text(Fmt.ago(e.at, now), style = Travel.type.bodySmall, color = Travel.colors.inkFaint)
+        }
+        if (isNew) {
+            Spacer(Modifier.width(Space.sm))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Travel.colors.accent).semantics { contentDescription = "New" })
+        }
+    }
+}
+
+private const val ACTIVITY_SHORT = 4
+private const val ACTIVITY_MAX = 50
 
 /** Plain note for an empty section that viewers can't add to. */
 @Composable

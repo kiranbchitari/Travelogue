@@ -63,8 +63,10 @@ lets anyone else leave. `delete_my_account()` removes the user and, by cascade, 
 
 The app also calls `my_trip_people()` on each sync (avatars, "Added by", roles, kept on the phone for
 offline use) and `trip_gone_reason()` when a trip disappears, to tell the person whether they were
-removed or the owner deleted it. Notifications about other people's additions are made on the phone
-after a sync (also from an hourly WorkManager job); there is no push service.
+removed or the owner deleted it. After each sync the phone records what other people added (and who
+joined or left) in a per-trip activity list with "new" badges, kept in `sync_state`. Notifications
+about that, and about new email invitations, are made on the phone after a sync (also from an hourly
+WorkManager job); there is no push service, so they can arrive up to an hour late.
 
 ## Watching the free plan
 

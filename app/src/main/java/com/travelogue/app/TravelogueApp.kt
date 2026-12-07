@@ -35,6 +35,11 @@ class TravelogueApp : Application() {
         container.sync.onActivity = { items ->
             if (!inForeground && container.settings.current().notifyTripChanges) container.notifier.notifyActivity(items)
         }
+        // A new invitation by email: Home shows it, and a notification says so while the app is closed.
+        container.sync.onSynced = {
+            val fresh = container.sharing.checkNewInvites()
+            if (!inForeground && container.settings.current().notifyTripChanges) fresh.forEach(container.notifier::notifyInvite)
+        }
         container.appScope.launch {
             var seen: Set<String>? = null
             container.sharedTrips.notices.collect { list ->

@@ -132,6 +132,23 @@ class CollaborationRepository(
 
     suspend fun dismissNotice(id: String) = shared.dismissNotice(id)
 
+    /** A trip's Recent activity, newest first. */
+    fun activity(tripId: Long): Flow<List<ActivityEntry>> = shared.activity(tripId)
+
+    /** Local trip id -> things other people added since it was last opened. */
+    val unseenActivity: StateFlow<Map<Long, Int>> get() = shared.unseen
+
+    suspend fun activitySeenAt(tripId: Long): Long = shared.seenAt(tripId)
+
+    suspend fun markActivitySeen(tripId: Long) = shared.markSeen(tripId)
+
+    /** Pending invitations, plus which of them this phone hasn't seen before. */
+    suspend fun checkNewInvites(): List<ReceivedInvite> {
+        val invites = myInvites()
+        val fresh = shared.newInvites(invites.map { it.id })
+        return invites.filter { it.id in fresh }
+    }
+
     /** The local id of a trip by its server id, once it has arrived on this phone. */
     suspend fun localTripId(tripRemoteId: String): Long? = dao.rowByRemote("trips", tripRemoteId)?.localKey?.toLongOrNull()
 

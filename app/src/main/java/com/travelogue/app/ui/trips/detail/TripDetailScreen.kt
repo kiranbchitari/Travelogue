@@ -86,6 +86,8 @@ fun TripDetailScreen(nav: Nav, tripId: Long, initialTab: Int) {
 @Composable
 private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailState, trip: TripEntity, initialTab: Int) {
     val c = Travel.colors
+    val activity by vm.activity.collectAsStateWithLifecycle()
+    val newSince by vm.newSince.collectAsStateWithLifecycle()
     val density = LocalDensity.current
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val maxHeader = 340.dp + statusTop
@@ -192,7 +194,7 @@ private fun TripDetailContent(nav: Nav, vm: TripDetailViewModel, s: TripDetailSt
             ) { page ->
                 val m = Modifier.fillMaxSize()
                 when (page) {
-                    TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m)
+                    TripTab.OVERVIEW -> TripOverviewTab(nav, s, openTab, m, activity, newSince)
                     TripTab.ITINERARY -> TripItineraryTab(nav, trip.id, m)
                     TripTab.EXPENSES -> TripExpensesTab(nav, trip.id, m)
                     TripTab.PLACES -> TripPlacesTab(nav, trip.id, m)

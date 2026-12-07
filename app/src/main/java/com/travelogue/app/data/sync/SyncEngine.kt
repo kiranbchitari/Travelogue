@@ -53,10 +53,11 @@ class SyncEngine(
     private val _downloads = MutableStateFlow(Downloads())
     val downloads: StateFlow<Downloads> = _downloads
 
-    // What other people added during the pull in progress: trip id -> (table -> count, people).
+    // What other people did since the last takeActivity(): trip id -> user id -> (table or joined/left -> count).
     private var collecting = false
-    private val added = mutableMapOf<Long, MutableMap<String, Int>>()
-    private val addedBy = mutableMapOf<Long, MutableSet<String>>()
+    private val added = mutableMapOf<Long, MutableMap<String, MutableMap<String, Int>>>()
+    // Names of people seen on trips, so someone who left can still be named.
+    private val names = mutableMapOf<String, String>()
     // Trips where this user is a viewer and tried to change something: put back as the server has them.
     private val restore = mutableSetOf<String>()
 
@@ -71,7 +72,7 @@ class SyncEngine(
     suspend fun sync(uid: String): Unit = withContext(Dispatchers.IO) {
         prepareAccount(uid)
         val errors = mutableListOf<Throwable>()
-        runCatching { refreshPeople() }.onFailure { errors += it; Log.w(TAG, "people", it) }
+        runCatching { refreshPeople(uid) }.onFailure { errors += it; Log.w(TAG, "people", it) }
         restore.clear()
         for (t in SYNC_TABLES) runCatching { push(t, uid) }.onFailure { errors += it; Log.w(TAG, "push ${t.name}", it) }
         runCatching { pushFileDeletes() }.onFailure { errors += it }
@@ -84,25 +85,52 @@ class SyncEngine(
     }
 
     /** Everyone on every trip this user is on, kept for avatars, "Added by" and roles. */
-    private suspend fun refreshPeople() {
-        shared.saveMembers(supabase.postgrest.rpc("my_trip_people").decodeList<TripMember>())
+    private suspend fun refreshPeople(uid: String) {
+        val before = shared.membersByRemote.value
+        val now = supabase.postgrest.rpc("my_trip_people").decodeList<TripMember>()
+        shared.saveMembers(now)
+        shared.dropNoticesFor(now.mapTo(mutableSetOf()) { it.tripId })
+        (before.values.flatten() + now).forEach { names[it.userId] = it.firstName.ifBlank { "Someone" } }
+        if (before.isEmpty()) return // First look on this phone: nothing to compare with.
+        for ((remote, people) in now.groupBy { it.tripId }) {
+            val old = before[remote] ?: continue // A trip this user just joined: everyone is "new".
+            val tripId = dao.rowByRemote("trips", remote)?.localKey?.toLongOrNull() ?: continue
+            val oldIds = old.map { it.userId }.toSet()
+            val newIds = people.map { it.userId }.toSet()
+            (newIds - oldIds - uid).forEach { record(tripId, it, ActivityEntry.JOINED) }
+            (oldIds - newIds - uid).forEach { record(tripId, it, ActivityEntry.LEFT) }
+        }
+    }
+
+    private fun record(tripId: Long, userId: String, what: String) {
+        added.getOrPut(tripId) { mutableMapOf() }.getOrPut(userId) { mutableMapOf() }.merge(what, 1, Int::plus)
     }
 
     private fun myRole(tripRemoteId: String?, uid: String): String? =
         tripRemoteId?.let { shared.membersByRemote.value[it] }?.firstOrNull { it.userId == uid }?.role
 
-    /** What other people added to shared trips since the last call (for a notification). */
+    /**
+     * What other people did on shared trips since the last call: saved to the trips' activity lists,
+     * and returned for a notification.
+     */
     suspend fun takeActivity(): List<TripActivity> {
         val members = shared.membersByTrip.value
-        val out = added.mapNotNull { (tripId, counts) ->
-            val name = dao.trip(tripId)?.name ?: return@mapNotNull null
-            val people = addedBy[tripId].orEmpty().map { uid ->
-                members[tripId]?.firstOrNull { it.userId == uid }?.firstName ?: "Someone"
-            }.distinct()
-            TripActivity(tripId, name, people, counts.toMap())
+        val now = System.currentTimeMillis()
+        val entries = mutableListOf<ActivityEntry>()
+        val out = added.mapNotNull { (tripId, byUser) ->
+            val tripName = dao.trip(tripId)?.name ?: return@mapNotNull null
+            val byPerson = linkedMapOf<String, MutableMap<String, Int>>()
+            for ((userId, counts) in byUser) {
+                val name = members[tripId]?.firstOrNull { it.userId == userId }?.firstName?.ifBlank { null }
+                    ?: names[userId] ?: "Someone"
+                counts.forEach { (what, n) -> entries += ActivityEntry(tripId, userId, name, what, n, now) }
+                val mine = byPerson.getOrPut(name) { mutableMapOf() }
+                counts.forEach { (what, n) -> mine.merge(what, n, Int::plus) }
+            }
+            TripActivity(tripId, tripName, byPerson)
         }
         added.clear()
-        addedBy.clear()
+        shared.addActivity(entries)
         return out
     }
 
@@ -585,8 +613,7 @@ class SyncEngine(
         )
         val author = r["created_by"]?.jsonPrimitive?.contentOrNull
         if (collecting && existing == null && tripId != null && author != null && author != uid) {
-            added.getOrPut(tripId) { mutableMapOf() }.merge(t.name, 1, Int::plus)
-            addedBy.getOrPut(tripId) { mutableSetOf() } += author
+            record(tripId, author, t.name)
         }
     }
 

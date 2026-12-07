@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 /** Something the app was opened for from outside: a notification about a trip, or an invite link. */
 sealed interface AppLink {
     data class OpenTrip(val tripId: Long) : AppLink
+    /** Home, where invitations and notices about shared trips wait. */
+    data object OpenHome : AppLink
     data class JoinTrip(val code: String) : AppLink
 }
 
@@ -27,6 +29,11 @@ object AppLinks {
         intent.getLongExtra(TripNotifier.EXTRA_TRIP_ID, -1L).takeIf { it > 0 }?.let {
             _pending.value = AppLink.OpenTrip(it)
             intent.removeExtra(TripNotifier.EXTRA_TRIP_ID)
+            return
+        }
+        if (intent.getBooleanExtra(TripNotifier.EXTRA_OPEN_HOME, false)) {
+            _pending.value = AppLink.OpenHome
+            intent.removeExtra(TripNotifier.EXTRA_OPEN_HOME)
             return
         }
         val data = intent.data ?: return

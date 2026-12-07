@@ -10,7 +10,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 
 /** One person on one trip, as `my_trip_people()` returns it. */
 @Serializable
@@ -56,15 +60,70 @@ data class TripNotice(
     }
 }
 
-/** New things other people added to a shared trip during one sync, for a notification. */
+/**
+ * One line of a trip's activity: "Priya added 3 photos", "Rahul joined the trip". Kept on the phone
+ * (sync_state) for the trip's Recent activity list and the "3 new" badges on trip cards.
+ */
+@Serializable
+data class ActivityEntry(
+    val tripId: Long,
+    val userId: String,
+    /** The person's name when it happened, in case they later leave the trip. */
+    val name: String,
+    /** A synced table name, or [JOINED] / [LEFT]. */
+    val table: String,
+    val count: Int,
+    val at: Long,
+) {
+    companion object {
+        const val JOINED = "joined"
+        const val LEFT = "left"
+    }
+}
+
+/** What other people did on one shared trip during one sync, for a notification. */
 data class TripActivity(
     val tripId: Long,
     val tripName: String,
-    /** Display names of who added them. */
-    val people: List<String>,
-    /** Table name -> how many rows were added. */
-    val added: Map<String, Int>,
-)
+    /** First name -> (table, [ActivityEntry.JOINED] or [ActivityEntry.LEFT]) -> how many. */
+    val byPerson: Map<String, Map<String, Int>>,
+) {
+    /** "Priya added 3 photos · Rahul joined the trip". */
+    val text get() = byPerson.entries.joinToString(" · ") { (name, what) -> describeActivity(name, what) }
+}
+
+/** "Priya added 3 photos and a place", "Priya joined the trip and added a photo", "Rahul left the trip". */
+fun describeActivity(name: String, what: Map<String, Int>): String {
+    val added = what.filterKeys { it != ActivityEntry.JOINED && it != ActivityEntry.LEFT }
+        .entries.sortedByDescending { it.value }.map { (table, n) -> describeItems(table, n) }
+    val list = when (added.size) {
+        0 -> ""
+        1 -> added[0]
+        else -> added.dropLast(1).joinToString(", ") + " and " + added.last()
+    }
+    return when {
+        ActivityEntry.LEFT in what -> "$name is no longer on the trip"
+        ActivityEntry.JOINED in what && list.isNotEmpty() -> "$name joined the trip and added $list"
+        ActivityEntry.JOINED in what -> "$name joined the trip"
+        else -> "$name added $list"
+    }
+}
+
+/** "a photo", "3 photos". */
+fun describeItems(table: String, n: Int): String {
+    val (one, many) = when (table) {
+        "trip_photos" -> "a photo" to "photos"
+        "places" -> "a place" to "places"
+        "diary_entries" -> "a diary entry" to "diary entries"
+        "expenses" -> "an expense" to "expenses"
+        "hotels" -> "a stay" to "stays"
+        "bookings" -> "a booking" to "bookings"
+        "itinerary_activities" -> "a plan" to "plans"
+        "documents" -> "a document" to "documents"
+        else -> "an item" to "items"
+    }
+    return if (n == 1) one else "$n $many"
+}
 
 /**
  * What the phone knows about the people on its shared trips: who is on each trip (kept in sync_state
@@ -74,6 +133,10 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
     private val json = SupabaseBackend.json
     private val membersSerializer = ListSerializer(TripMember.serializer())
     private val noticesSerializer = ListSerializer(TripNotice.serializer())
+    private val activitySerializer = ListSerializer(ActivityEntry.serializer())
+    private val seenSerializer = MapSerializer(String.serializer(), Long.serializer())
+    private val idsSerializer = ListSerializer(String.serializer())
+    private val writes = Mutex()
 
     /** Trip remote id -> people on it. */
     val membersByRemote: StateFlow<Map<String, List<TripMember>>> = dao.observeState(KEY_PEOPLE)
@@ -89,6 +152,72 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
     val notices: Flow<List<TripNotice>> = dao.observeState(KEY_NOTICES)
         .map { raw -> raw?.let { runCatching { json.decodeFromString(noticesSerializer, it) }.getOrNull() }.orEmpty() }
         .distinctUntilChanged()
+
+    /** Every trip's activity, newest first. */
+    val activity: StateFlow<List<ActivityEntry>> = dao.observeState(KEY_ACTIVITY)
+        .map { raw -> decodeActivity(raw).sortedByDescending { it.at } }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Local trip id -> when its activity was last looked at. */
+    private val seen: StateFlow<Map<Long, Long>> = dao.observeState(KEY_SEEN)
+        .map { raw -> decodeSeen(raw) }
+        .distinctUntilChanged()
+        .stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    /** Local trip id -> how many things other people added since the trip was last opened. */
+    val unseen: StateFlow<Map<Long, Int>> = combine(activity, seen) { all, seenAt ->
+        all.filter { it.at > (seenAt[it.tripId] ?: 0L) && it.table != ActivityEntry.LEFT }
+            .groupBy { it.tripId }
+            .mapValues { (_, list) -> list.sumOf { if (it.table == ActivityEntry.JOINED) 1 else it.count } }
+    }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, emptyMap())
+
+    fun activity(tripId: Long): Flow<List<ActivityEntry>> = activity.map { all -> all.filter { it.tripId == tripId } }.distinctUntilChanged()
+
+    suspend fun seenAt(tripId: Long): Long = decodeSeen(dao.state(KEY_SEEN))[tripId] ?: 0L
+
+    suspend fun markSeen(tripId: Long) = writes.withLock {
+        val now = decodeSeen(dao.state(KEY_SEEN)) + (tripId to System.currentTimeMillis())
+        dao.setState(SyncState(KEY_SEEN, json.encodeToString(seenSerializer, now.mapKeys { it.key.toString() })))
+    }
+
+    /**
+     * Adds a sync's worth of activity. Something the same person added to the same part of the trip
+     * within the last hour joins the earlier line ("added 2 photos" becomes "added 5 photos").
+     */
+    suspend fun addActivity(entries: List<ActivityEntry>) {
+        if (entries.isEmpty()) return
+        writes.withLock {
+            val list = decodeActivity(dao.state(KEY_ACTIVITY)).toMutableList()
+            for (e in entries) {
+                val i = list.indexOfLast {
+                    it.tripId == e.tripId && it.userId == e.userId && it.table == e.table &&
+                        it.table != ActivityEntry.JOINED && it.table != ActivityEntry.LEFT && e.at - it.at < MERGE_WINDOW
+                }
+                if (i >= 0) {
+                    list[i] = list[i].copy(count = list[i].count + e.count, at = e.at, name = e.name)
+                } else {
+                    list += e
+                }
+            }
+            val kept = list.sortedBy { it.at }.takeLast(MAX_ACTIVITY)
+            dao.setState(SyncState(KEY_ACTIVITY, json.encodeToString(activitySerializer, kept)))
+        }
+    }
+
+    /** Remembers the pending invitations and returns the ids not seen before (to notify about). */
+    suspend fun newInvites(ids: List<String>): Set<String> = writes.withLock {
+        val before = dao.state(KEY_INVITES_SEEN)?.let { runCatching { json.decodeFromString(idsSerializer, it) }.getOrNull() }.orEmpty().toSet()
+        dao.setState(SyncState(KEY_INVITES_SEEN, json.encodeToString(idsSerializer, ids)))
+        ids.toSet() - before
+    }
+
+    private fun decodeActivity(raw: String?): List<ActivityEntry> =
+        raw?.let { runCatching { json.decodeFromString(activitySerializer, it) }.getOrNull() }.orEmpty()
+
+    private fun decodeSeen(raw: String?): Map<Long, Long> =
+        raw?.let { runCatching { json.decodeFromString(seenSerializer, it) }.getOrNull() }.orEmpty()
+            .mapNotNull { (k, v) -> k.toLongOrNull()?.let { it to v } }.toMap()
 
     fun members(tripId: Long): Flow<List<TripMember>> = membersByTrip.map { it[tripId].orEmpty() }.distinctUntilChanged()
 
@@ -106,11 +235,23 @@ class SharedTrips(private val dao: SyncDao, scope: CoroutineScope) {
         dao.setState(SyncState(KEY_NOTICES, json.encodeToString(noticesSerializer, currentNotices().filterNot { it.id == id })))
     }
 
+    /** Notices about trips the user is on again (rejoined after being removed) no longer apply. */
+    suspend fun dropNoticesFor(tripRemoteIds: Set<String>) {
+        val now = currentNotices()
+        val kept = now.filterNot { it.id.substringBefore(':') in tripRemoteIds }
+        if (kept.size != now.size) dao.setState(SyncState(KEY_NOTICES, json.encodeToString(noticesSerializer, kept)))
+    }
+
     private suspend fun currentNotices(): List<TripNotice> =
         dao.state(KEY_NOTICES)?.let { runCatching { json.decodeFromString(noticesSerializer, it) }.getOrNull() }.orEmpty()
 
     companion object {
         const val KEY_PEOPLE = "people"
         const val KEY_NOTICES = "notices"
+        const val KEY_ACTIVITY = "activity"
+        const val KEY_SEEN = "activity_seen"
+        const val KEY_INVITES_SEEN = "invites_seen"
+        private const val MAX_ACTIVITY = 300
+        private const val MERGE_WINDOW = 60 * 60_000L
     }
 }
