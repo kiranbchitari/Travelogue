@@ -13,6 +13,12 @@ PLAN EVERY DAY
 • Build a day-by-day itinerary with times, places and notes
 • Drag to reorder activities and tick them off as you go
 • Keep hotels, bookings, places and useful contacts with each trip
+• Home shows the trip you're on, what's next and a memory from a past journey
+
+ON THE ROAD
+• Trip mode puts today on one page: check in, log an expense, add a photo or a note, tick off the plan
+• "Use my current location" fills in the address, no typing
+• See your trip's route on a map, drawn along the roads you took
 
 TRACK SPENDING, IN ANY CURRENCY
 • Log expenses by category, day and who paid
@@ -22,7 +28,7 @@ TRACK SPENDING, IN ANY CURRENCY
 
 KEEP THE MEMORIES
 • Write a travel diary with tags
-• Add photos and documents to each trip
+• Add photos and documents to each trip, or snap a ticket with the camera
 • Browse a scrapbook of moments, favourites and stories across all your trips
 
 FIND TIME OFF TOGETHER
@@ -38,7 +44,8 @@ PLAN TOGETHER
 • See who added what, and get a notification when someone adds to a shared trip
 
 PRIVATE BY DESIGN
-• Works offline. Everything is saved on your phone, and syncs only if you sign in
+• Works offline. Everything is saved on your phone and syncs to your account when you're back online
+• Location is used only when you ask for it, to fill in where you are
 • No ads, no analytics, no tracking
 • Optional backup to your own Google Drive, into a "Travelogue Backups" folder. Travelogue can only see the files it creates there
 • Export any trip, or everything, as a ZIP and restore it on another phone
@@ -63,6 +70,16 @@ Website: https://kiranbchitari.github.io/Travelogue/
 - App icon: icon-512.png (512×512)
 - Feature graphic: feature-graphic-1024x500.png
 - Phone screenshots: phone-1.png … phone-8.png (1080×1920). Upload them in order: they form one continuous panorama, and the phones in 1→2 and 5→6 carry across the join.
+
+## Release notes – 1.2.0 (500)
+• Sign in with Google and your trips sync across your phones
+• Share trips: invite people by link or QR code and add photos and memories together
+• Notifications when someone adds to a shared trip
+• New Home built around the trip you're on and what's next
+• Trip mode: today on one page
+• Route map of your trip, drawn along roads
+• "Use my current location" in place, stay and expense forms
+• Take a photo straight into a booking
 
 ## Release notes – 1.1.2 (500)
 • Backups to Google Drive and to a ZIP now always finish; the button no longer stops responding

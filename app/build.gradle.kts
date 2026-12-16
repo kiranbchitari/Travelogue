@@ -26,8 +26,8 @@ android {
         applicationId = "com.travelogue.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Supabase backend (see supabase/). The URL, publishable key and Google web client id are public:
